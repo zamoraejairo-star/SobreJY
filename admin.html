@@ -354,6 +354,24 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 .aviso-sol b{font-weight:500;margin-right:auto}
 </style>
 
+<dialog id="dFicha" style="width:min(680px,96vw)"><form method="dialog">
+  <div class="cab"><h3 id="fTit">Ficha</h3><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></div>
+  <div class="cuerpo" style="display:block" id="fCuerpo"></div>
+</form></dialog>
+<style>
+.nombre-ficha{background:none;border:0;padding:0;margin-right:auto;font:inherit;font-size:16px;font-weight:500;color:var(--vino);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--rubor);text-underline-offset:4px;overflow-wrap:anywhere;min-height:32px}
+.nombre-ficha:hover,.nombre-ficha:focus-visible{text-decoration-color:var(--vino)}
+.ficha-sec{border:1px solid var(--linea);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.ficha-sec h4{margin:0 0 8px;font-family:Cormorant,serif;font-size:20px;color:var(--vino)}
+.ficha-sec pre{white-space:pre-wrap;font:inherit;font-size:14px;background:var(--rubor2);padding:10px;border-radius:10px;margin:8px 0}
+.ficha-acc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ficha-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;font-size:14px}
+.ficha-datos span{color:var(--suave)}.ficha-datos b{font-weight:500;display:block;color:var(--ink)}
+.persona-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--linea)}
+.persona-f:last-child{border:0}.persona-f .n{flex:1 1 160px}
+.linea-t{font-size:13px;color:var(--suave);padding:3px 0}
+</style>
+
 <dialog id="dConf"><form method="dialog">
   <div class="cab"><h3 id="cTit">¿Confirmas?</h3></div>
   <div class="cuerpo" style="display:block"><p id="cTxt" style="margin:0"></p></div>
@@ -375,8 +393,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=11"></script>
-<script src="common.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="common.js?v=12"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -557,7 +575,7 @@ function pAlertas() {
   $('alertas').innerHTML = `<div class="card" style="margin-bottom:16px;${l.length ? 'border-color:#e6c27a;background:#fffaf0' : ''}">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0 auto 0 0">${l.length ? `${l.length} ${l.length === 1 ? 'invitación necesita' : 'invitaciones necesitan'} seguimiento` : 'Seguimiento al día'}</h3>
       <label class="ph" style="display:flex;gap:6px;align-items:center;margin:0">Alertar a los <input id="diasAlerta" type="number" min="1" max="60" value="${dias}" style="width:70px;padding:6px 8px"> días sin respuesta</label></div>
-    ${l.length ? `<div class="filas" style="margin-top:8px">${l.slice(0, 30).map(({ i, d }) => `<div data-id="${esc(i.id)}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><b style="font-weight:500">${esc(i.nombre)}</b><br><span class="ph">${i.recordatorios ? `${i.recordatorios} recordatorio(s) · último hace ${d} días` : `Enviada hace ${d} días`} · ${i.aperturas ? 'abrió el sobre' : 'sin abrir'}</span></span>
+    ${l.length ? `<div class="filas" style="margin-top:8px">${l.slice(0, 30).map(({ i, d }) => `<div data-id="${esc(i.id)}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><button class="nombre-ficha" type="button" data-ficha="${esc(i.id)}">${esc(i.nombre)}</button><br><span class="ph">${i.recordatorios ? `${i.recordatorios} recordatorio(s) · último hace ${d} días` : `Enviada hace ${d} días`} · ${i.aperturas ? 'abrió el sobre' : 'sin abrir'}</span></span>
       ${i.telefono ? `<a class="btn wa peq" data-a="recAlerta" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : '<span class="ph">Sin teléfono</span>'}</div>`).join('')}</div>${l.length > 30 ? `<p class="ph">y ${l.length - 30} más en Envíos → Recordatorios.</p>` : ''}`
     : `<p class="ph" style="margin:6px 0 0">Ninguna invitación enviada lleva ${dias} días o más sin respuesta desde el último envío o recordatorio.</p>`}</div>`;
   $('diasAlerta').onchange = async (e) => {
@@ -565,6 +583,7 @@ function pAlertas() {
     const { data, error } = await sb.from('evento').update({ dias_alerta: v }).eq('id', 1).select().single();
     if (error) return fallo(error); ev = data; pAlertas(); toast('Alerta actualizada');
   };
+  $('alertas').querySelectorAll('[data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
   $('alertas').querySelectorAll('[data-a=recAlerta]').forEach((a) => a.onclick = () => { const i = invs.find((x) => x.id === a.closest('[data-id]').dataset.id); marcarEnvio(i, true); });
 }
 function pResumen() {
@@ -614,7 +633,7 @@ function pInvitados() {
   const l = filtrados();
   $('cuentaLista').textContent = `${l.length} de ${invs.length} invitaciones · ${l.reduce((a, i) => a + i.acompanantes_max + 1, 0)} personas`;
   $('lista').innerHTML = l.length ? l.map((i) => `<article class="inv" data-id="${esc(i.id)}">
-    <div class="cab"><b>${esc(i.nombre)}</b>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
+    <div class="cab"><button class="nombre-ficha" data-a="ficha" title="Abrir ficha">${esc(i.nombre)}</button>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
     <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${i.telefono ? ' · ' + esc(i.telefono) : ''}${i.mesa_id ? ' · ' + esc(nombreMesa(i.mesa_id)) : ''}</div>
     ${i.estado !== 'confirmado' && (i.nombres_sugeridos || []).some(Boolean) ? `<div class="meta">Para: ${i.nombres_sugeridos.filter(Boolean).map(esc).join(', ')}</div>` : ''}
     <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
@@ -632,6 +651,7 @@ function pInvitados() {
 $('lista').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const i = invs.find((x) => x.id === b.closest('.inv').dataset.id); if (!i) return;
+  if (b.dataset.a === 'ficha') return abrirFicha(i.id);
   if (b.dataset.a === 'copiar') copiar(B.enlaceInvitacion(i.token));
   if (b.dataset.a === 'editar') abrirInv(i);
   if (b.dataset.a === 'wa') marcarEnvio(i, false);
@@ -702,6 +722,7 @@ $('fInv').onsubmit = async (e) => {
   if (editId) invs = invs.map((x) => x.id === editId ? r.data : x); else invs.push(r.data);
   invs.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   $('dInv').close(); pintar(); toast(editId ? 'Cambios guardados' : 'Invitación creada');
+  if (editId && editId === fichaId) abrirFicha(editId);
 };
 $('iRegenerar').onclick = async () => {
   if (!(await confirmar('Generar enlace nuevo', 'El enlace anterior dejará de funcionar. Tendrás que enviar el nuevo enlace a este invitado.', 'Generar'))) return;
@@ -709,6 +730,100 @@ $('iRegenerar').onclick = async () => {
   if (error) return fallo(error);
   const i = invs.find((x) => x.id === editId); i.token = data; $('iEnlace').value = B.enlaceInvitacion(data); toast('Enlace nuevo generado'); pintar();
 };
+
+// ---------- Ficha del invitado ----------
+let fichaId = null;
+function abrirFicha(id) { fichaId = id; pFicha(); if (!$('dFicha').open) $('dFicha').showModal(); }
+function pFicha() {
+  const i = invs.find((x) => x.id === fichaId); if (!i) { $('dFicha').close(); return; }
+  const sol = solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente');
+  const rec = i.estado === 'pendiente' && !!i.enviado_en;
+  const sug = i.nombres_sugeridos || [], tels = i.telefonos_sugeridos || [], av = i.avisos_acompanantes || {};
+  $('fTit').textContent = i.nombre;
+  const historial = [
+    i.creado_en && ['Creada', i.creado_en], i.enviado_en && ['Invitación enviada', i.enviado_en],
+    i.primera_apertura && ['Abrió el sobre por primera vez', i.primera_apertura],
+    i.ultimo_recordatorio && [`Último recordatorio (${i.recordatorios} en total)`, i.ultimo_recordatorio],
+    i.ultima_apertura && i.aperturas > 1 && [`Última apertura (${i.aperturas} en total)`, i.ultima_apertura],
+    i.respondido_en && [`Respondió: ${ESTADO[i.estado]}${i.respuesta_origen === 'admin' ? ' (registrado por los novios)' : ''}`, i.respondido_en]
+  ].filter(Boolean).sort((a, b) => a[1].localeCompare(b[1]));
+  const confirmados = i.estado === 'confirmado' ? personas(i).map((p, k) => esc(p.nombre || (k === 0 ? 'Titular' : 'Acompañante ' + k)) + (p.tipo ? ` <span class="chip">${TIPO[p.tipo]}</span>` : '')).join(', ') : '';
+  const nPers = Math.max(sug.length, 1);
+  $('fCuerpo').innerHTML = `
+  <div class="ficha-sec">
+    <div class="ficha-acc" style="margin-bottom:10px"><span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span>${sol ? `<span class="chip pendiente">Pide +${sol.cantidad} cupos</span>` : ''}<span class="chip">${i.aperturas ? `Abrió el sobre ${i.aperturas}×` : i.enviado_en ? 'Sin abrir' : 'Sin enviar'}</span></div>
+    <div class="ficha-datos">
+      <div><span>Teléfono</span><b>${esc(i.telefono || 'Sin teléfono')}</b></div>
+      <div><span>Categoría</span><b>${esc(i.categoria)}</b></div>
+      <div><span>Cupos</span><b>${i.acompanantes_max + 1}</b></div>
+      <div><span>Mesa</span><b>${esc(nombreMesa(i.mesa_id) || 'Sin mesa')}</b></div>
+    </div>
+    ${confirmados ? `<p style="margin:10px 0 0;font-size:14px"><span class="ph">Asisten:</span> ${confirmados}</p>` : ''}
+    ${i.restricciones ? `<p style="margin:6px 0 0;font-size:14px"><span class="ph">Restricciones:</span> ${esc(i.restricciones)}</p>` : ''}
+    ${i.mensaje_invitado ? `<p style="margin:6px 0 0;font-size:14px;font-style:italic">“${esc(i.mensaje_invitado)}”</p>` : ''}
+    ${i.notas ? `<p style="margin:6px 0 0;font-size:14px"><span class="ph">Notas:</span> ${esc(i.notas)}</p>` : ''}
+    <div class="ficha-acc" style="margin-top:10px"><button type="button" class="btn sec peq" data-f="editar">Editar</button><a class="btn sec peq" href="${esc(B.enlaceInvitacion(i.token))}&preview=1" target="_blank" rel="noopener">Ver sobre</a><button type="button" class="btn sec peq" data-f="enlace">Copiar enlace</button>${sol ? '<button type="button" class="btn peq" data-f="sol">Responder solicitud de cupos</button>' : ''}</div>
+  </div>
+
+  <div class="ficha-sec">
+    <h4>${i.enviado_en ? 'Invitación enviada' : 'Enviar invitación'}</h4>
+    <p class="ph" style="margin:0">${i.enviado_en ? `Enviada el ${esc(B.fechaHora(i.enviado_en))}` : 'Aún no la has enviado.'}</p>
+    <details ${i.enviado_en ? '' : 'open'}><summary class="ph" style="cursor:pointer">Ver mensaje</summary><pre>${esc(textoMensaje(i, false))}</pre></details>
+    <div class="ficha-acc">${i.telefono ? `<a class="btn wa peq" data-f="inv" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">${i.enviado_en ? 'Reenviar por WhatsApp' : 'Enviar por WhatsApp'}</a>` : '<span class="ph">Agrega un teléfono para enviar por WhatsApp.</span>'}<button type="button" class="btn sec peq" data-f="copiarInv">Copiar mensaje</button></div>
+  </div>
+
+  ${i.estado === 'pendiente' ? `<div class="ficha-sec">
+    <h4>Recordatorio</h4>
+    <p class="ph" style="margin:0">${!i.enviado_en ? 'Primero envía la invitación.' : `${i.aperturas ? 'Ya abrió el sobre pero no ha respondido' : 'Aún no abre el sobre'}. ${i.recordatorios ? `Lleva ${i.recordatorios} recordatorio(s), el último el ${esc(B.fechaHora(i.ultimo_recordatorio))}` : 'No le has enviado recordatorios.'}`}</p>
+    ${rec ? `<details><summary class="ph" style="cursor:pointer">Ver mensaje</summary><pre>${esc(textoMensaje(i, true))}</pre></details>
+    <div class="ficha-acc">${i.telefono ? `<a class="btn wa peq" data-f="rec" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : ''}<button type="button" class="btn sec peq" data-f="copiarRec">Copiar mensaje</button></div>` : ''}
+  </div>` : ''}
+
+  <div class="ficha-sec">
+    <h4>Acompañantes</h4>
+    ${nPers > 1 ? sug.slice(1).map((n, j) => { const k = j + 1, t = tels[k] || '', fue = av[k]; return `<div class="persona-f" data-k="${k}">
+      <div class="n"><b style="font-weight:500">${esc(n || 'Acompañante ' + k)}</b><br><span class="ph">${t ? esc(t) + (fue ? ' · avisado ' + esc(B.fechaHora(fue)) : ' · sin avisar') : 'Sin WhatsApp'}</span></div>
+      ${t ? `<a class="btn wa peq" data-f="ac" href="https://wa.me/${telWa(t)}?text=${encodeURIComponent(textoAcomp(i, k))}" target="_blank" rel="noopener">${fue ? 'Avisar de nuevo' : 'Avisar'}</a><button type="button" class="btn sec peq" data-f="copiarAc">Copiar</button>`
+          : `<input type="tel" maxlength="20" placeholder="WhatsApp" style="width:150px;padding:8px 10px" aria-label="WhatsApp de ${esc(n || 'acompañante')}"><button type="button" class="btn sec peq" data-f="telAc">Guardar</button>`}</div>`; }).join('')
+      : `<p class="ph" style="margin:0">No hay acompañantes prediligenciados. Agrégalos con <b>Editar → Personas invitadas</b>.</p>`}
+    ${nPers > 1 ? `<details><summary class="ph" style="cursor:pointer">Ver mensaje para acompañantes</summary><pre>${esc(textoAcomp(i, 1))}</pre></details>` : ''}
+  </div>
+
+  <div class="ficha-sec">
+    <h4>Mensaje libre</h4>
+    <textarea id="fLibre" rows="3" maxlength="1500" placeholder="Escribe un mensaje para ${esc(sug[0] || i.nombre)}…"></textarea>
+    <label class="interruptor" style="font-size:14px;margin-top:6px"><input type="checkbox" id="fLibreEnl"> Incluir el enlace del sobre</label>
+    <div class="ficha-acc" style="margin-top:8px">${i.telefono ? '<a class="btn wa peq" data-f="libre" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>' : '<span class="ph">Sin teléfono.</span>'}</div>
+  </div>
+
+  <div class="ficha-sec"><h4>Historial</h4>${historial.length ? historial.map(([t, f]) => `<div class="linea-t">${esc(B.fechaHora(f))} · ${esc(t)}</div>`).join('') : '<p class="ph" style="margin:0">Sin movimientos.</p>'}</div>`;
+  const libre = () => { const l = $('fLibre'), a = $('fCuerpo').querySelector('[data-f=libre]'); if (!a) return; const t = l.value.trim() + ($('fLibreEnl').checked ? `\n\n${B.enlaceInvitacion(i.token)}` : ''); a.href = `https://wa.me/${telWa(i.telefono)}?text=${encodeURIComponent(t)}`; };
+  $('fLibre').oninput = libre; $('fLibreEnl').onchange = libre; libre();
+}
+$('fCuerpo').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const i = invs.find((x) => x.id === fichaId); if (!i) return;
+  const f = b.dataset.f, k = b.closest('[data-k]')?.dataset.k;
+  if (f === 'libre' && !$('fLibre').value.trim()) { e.preventDefault(); toast('Escribe el mensaje primero.', true); return; }
+  if (f === 'editar') { $('dFicha').close(); abrirInv(i); }
+  if (f === 'enlace') copiar(B.enlaceInvitacion(i.token));
+  if (f === 'sol') { $('dFicha').close(); $('bSol').click(); }
+  if (f === 'copiarInv') await copiar(textoMensaje(i, false));
+  if (f === 'copiarRec') await copiar(textoMensaje(i, true));
+  if (f === 'copiarAc') await copiar(textoAcomp(i, +k));
+  if (f === 'inv' || f === 'rec') { await marcarEnvio(i, f === 'rec'); setTimeout(pFicha, 450); }
+  if (f === 'ac' || f === 'copiarAc') {
+    const { data, error } = await sb.from('invitados').update({ avisos_acompanantes: { ...(i.avisos_acompanantes || {}), [k]: new Date().toISOString() } }).eq('id', i.id).select().single();
+    if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); setTimeout(() => { pFicha(); pintar(); }, 400);
+  }
+  if (f === 'telAc') {
+    const t = limpiarTel(b.previousElementSibling.value);
+    if (!t || !/^\+?[0-9 ()-]{7,20}$/.test(t)) return toast('Escribe un WhatsApp válido.', true);
+    const tl = [...(i.telefonos_sugeridos || [])]; while (tl.length < (i.nombres_sugeridos || []).length) tl.push(''); tl[0] = ''; tl[+k] = t;
+    const { data, error } = await sb.from('invitados').update({ telefonos_sugeridos: tl }).eq('id', i.id).select().single();
+    if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pFicha(); toast('WhatsApp guardado');
+  }
+});
 
 // ---------- Importar / Exportar ----------
 let impFilas = [];
@@ -843,7 +958,7 @@ function pEnvios() {
     return;
   }
   $('listaEnvios').innerHTML = lista.length ? lista.map((i) => `<div class="envio" data-id="${esc(i.id)}">
-    <div class="cab"><b>${esc(i.nombre)}</b>${rec ? `<span class="chip">${i.aperturas ? 'Abrió el sobre' : 'Sin abrir'}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}</span></div>
+    <div class="cab"><button class="nombre-ficha" data-a="ficha" type="button">${esc(i.nombre)}</button>${rec ? `<span class="chip">${i.aperturas ? 'Abrió el sobre' : 'Sin abrir'}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}</span></div>
     <div class="ph">${i.telefono ? esc(i.telefono) : 'Sin teléfono'}${i.enviado_en ? ` · enviada ${esc(B.fechaHora(i.enviado_en))}` : ''}${i.aperturas ? ` · abierta ${i.aperturas}×` : ''}${i.recordatorios ? ` · ${i.recordatorios} recordatorio(s), último ${esc(B.fechaHora(i.ultimo_recordatorio))}` : ''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${i.telefono ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, rec))}" target="_blank" rel="noopener">${rec ? 'Enviar recordatorio' : subEnvio === 'enviadas' ? 'Reenviar' : 'Enviar por WhatsApp'}</a>` : ''}
@@ -858,6 +973,7 @@ $('subEnvios').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b)
 $('listaEnvios').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const i = invs.find((x) => x.id === b.closest('.envio').dataset.id); const rec = subEnvio === 'recordar';
+  if (b.dataset.a === 'ficha') return abrirFicha(i.id);
   if (b.dataset.a === 'waAc' || b.dataset.a === 'copiarAc') {
     const k = b.closest('.envio').dataset.k;
     if (b.dataset.a === 'copiarAc') await copiar(textoAcomp(i, +k));
