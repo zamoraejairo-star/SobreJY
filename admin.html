@@ -125,6 +125,7 @@ nav.tabs svg{width:20px;height:20px}
 <section id="v-resumen" hidden>
   <div class="titulo-vista"><h2>Resumen</h2></div>
   <div id="solBanner"></div>
+  <div id="alertas"></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <div class="card"><h3>Estado de las invitaciones</h3><div id="rBarra"></div><div class="filas" id="rSeguimiento" style="margin-top:10px"></div></div>
@@ -183,6 +184,7 @@ nav.tabs svg{width:20px;height:20px}
     <label for="plInv">Mensaje de invitación</label><textarea id="plInv" rows="8" maxlength="2000"></textarea>
     <label for="plRec" style="margin-top:12px">Recordatorio · aún no abre el sobre</label><textarea id="plRec" rows="6" maxlength="2000"></textarea>
     <label for="plRecAb" style="margin-top:12px">Recordatorio · ya abrió el sobre pero no ha respondido</label><textarea id="plRecAb" rows="6" maxlength="2000"></textarea>
+    <label for="plAcomp" style="margin-top:12px">Aviso a acompañantes · variables extra: <code>{titular}</code> <code>{invitacion}</code></label><textarea id="plAcomp" rows="6" maxlength="2000"></textarea>
     <button class="btn" id="bGuardarPl" style="margin-top:12px">Guardar mensajes</button>
   </details>
 </section>
@@ -302,7 +304,7 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
     <div><label for="iCat">Categoría</label><input id="iCat" list="cats" maxlength="40" value="General"><datalist id="cats"></datalist></div>
     <div><label for="iAcomp">Acompañantes autorizados</label><input id="iAcomp" type="number" min="0" max="20" value="0"></div>
     <div><label for="iMesa">Mesa</label><select id="iMesa"></select></div>
-    <div class="ancho"><label>Nombres de las personas invitadas (opcional · el invitado podrá corregirlos)</label><div id="iSugeridos" style="display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))"></div></div>
+    <div class="ancho"><label>Personas invitadas (opcional · el invitado podrá corregir los nombres). La persona 1 es el titular; a los acompañantes con teléfono puedes avisarles desde Envíos.</label><div id="iSugeridos" style="display:grid;gap:6px"></div></div>
     <div class="ancho"><label for="iMsg">Mensaje personalizado (aparece en la invitación)</label><textarea id="iMsg" rows="3" maxlength="1000"></textarea></div>
     <div class="ancho"><label for="iNotas">Notas internas (solo las ven los novios)</label><textarea id="iNotas" rows="2" maxlength="1000"></textarea></div>
     <div><label for="iEstado">Estado de asistencia</label><select id="iEstado"><option value="pendiente">Pendiente</option><option value="confirmado">Confirmado</option><option value="rechazado">No asistirá</option></select></div>
@@ -373,8 +375,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=10"></script>
-<script src="common.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="common.js?v=11"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -412,6 +414,7 @@ async function entrar() {
   $('vLogin').hidden = true; $('vApp').hidden = false;
   await cargar();
   ir(location.hash.slice(1) || 'resumen');
+  const nSeg = ev ? seguimiento().length : 0; if (nSeg) setTimeout(() => toast(`${nSeg} ${nSeg === 1 ? 'invitación necesita' : 'invitaciones necesitan'} seguimiento`), 800);
 }
 function mostrarLogin(msg) { $('vApp').hidden = true; $('vLogin').hidden = false; $('lMsg').textContent = msg || ''; $('lMsg').className = 'msg err'; }
 
@@ -542,7 +545,30 @@ setInterval(async () => {
 }, 45000);
 
 // ---------- Resumen ----------
+function seguimiento() {
+  const dias = ev.dias_alerta || 3, ahora = Date.now();
+  return invs.filter((i) => i.estado === 'pendiente' && i.enviado_en).map((i) => {
+    const ult = [i.enviado_en, i.ultimo_recordatorio].filter(Boolean).sort().pop();
+    return { i, ult, d: Math.floor((ahora - new Date(ult)) / 864e5) };
+  }).filter((x) => x.d >= dias).sort((a, b) => b.d - a.d);
+}
+function pAlertas() {
+  const l = seguimiento(), dias = ev.dias_alerta || 3;
+  $('alertas').innerHTML = `<div class="card" style="margin-bottom:16px;${l.length ? 'border-color:#e6c27a;background:#fffaf0' : ''}">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0 auto 0 0">${l.length ? `${l.length} ${l.length === 1 ? 'invitación necesita' : 'invitaciones necesitan'} seguimiento` : 'Seguimiento al día'}</h3>
+      <label class="ph" style="display:flex;gap:6px;align-items:center;margin:0">Alertar a los <input id="diasAlerta" type="number" min="1" max="60" value="${dias}" style="width:70px;padding:6px 8px"> días sin respuesta</label></div>
+    ${l.length ? `<div class="filas" style="margin-top:8px">${l.slice(0, 30).map(({ i, d }) => `<div data-id="${esc(i.id)}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><b style="font-weight:500">${esc(i.nombre)}</b><br><span class="ph">${i.recordatorios ? `${i.recordatorios} recordatorio(s) · último hace ${d} días` : `Enviada hace ${d} días`} · ${i.aperturas ? 'abrió el sobre' : 'sin abrir'}</span></span>
+      ${i.telefono ? `<a class="btn wa peq" data-a="recAlerta" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : '<span class="ph">Sin teléfono</span>'}</div>`).join('')}</div>${l.length > 30 ? `<p class="ph">y ${l.length - 30} más en Envíos → Recordatorios.</p>` : ''}`
+    : `<p class="ph" style="margin:6px 0 0">Ninguna invitación enviada lleva ${dias} días o más sin respuesta desde el último envío o recordatorio.</p>`}</div>`;
+  $('diasAlerta').onchange = async (e) => {
+    const v = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 3));
+    const { data, error } = await sb.from('evento').update({ dias_alerta: v }).eq('id', 1).select().single();
+    if (error) return fallo(error); ev = data; pAlertas(); toast('Alerta actualizada');
+  };
+  $('alertas').querySelectorAll('[data-a=recAlerta]').forEach((a) => a.onclick = () => { const i = invs.find((x) => x.id === a.closest('[data-id]').dataset.id); marcarEnvio(i, true); });
+}
 function pResumen() {
+  pAlertas();
   const np = pendientes().length;
   $('solBanner').innerHTML = np ? `<div class="aviso-sol"><b>Tienes ${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" id="bVerSol">Revisar</button></div>` : '';
   if (np) $('bVerSol').onclick = () => $('bSol').click();
@@ -622,7 +648,7 @@ function abrirInv(i) {
   $('cats').innerHTML = categorias().map((c) => `<option value="${esc(c)}">`).join('');
   $('iMesa').innerHTML = '<option value="">Sin mesa</option>' + mesas.map((m) => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');
   $('iNombre').value = i?.nombre || ''; $('iTel').value = i?.telefono || ''; $('iCat').value = i?.categoria || 'General';
-  sugeridosDatos = [...(i?.nombres_sugeridos || [])]; $('iSugeridos').innerHTML = '';
+  sugeridosDatos = [...(i?.nombres_sugeridos || [])]; telSugDatos = [...(i?.telefonos_sugeridos || [])]; $('iSugeridos').innerHTML = '';
   $('iAcomp').value = i?.acompanantes_max ?? 0; $('iMesa').value = i?.mesa_id || ''; $('iMsg').value = i?.mensaje_personalizado || '';
   $('iNotas').value = i?.notas || ''; $('iEstado').value = i?.estado || 'pendiente'; $('iAsis').value = i?.asistentes || 1;
   iPersonasDatos = i ? personas({ ...i, asistentes: Math.max(i.asistentes, 1) }) : [];
@@ -638,10 +664,17 @@ function estadoCampos() {
   $('iPersonas').innerHTML = Array.from({ length: n }, (_, k) => { const p = iPersonasDatos[k] || {}; return `<div class="fp" style="display:flex;gap:6px"><input maxlength="80" placeholder="${k === 0 ? 'Nombre de quien confirma' : 'Acompañante ' + k}" value="${esc(p.nombre || '')}" aria-label="Nombre ${k + 1}"><select style="flex:0 0 112px" aria-label="Tipo ${k + 1}"><option value="">Tipo…</option>${Object.entries(TIPO).map(([v, l]) => `<option value="${v}" ${p.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('');
 }
 let sugeridosDatos = [];
+let telSugDatos = [];
+function leerSugeridos() {
+  const f = [...document.querySelectorAll('#iSugeridos .fs')];
+  return f.map((x) => ({ nombre: x.querySelector('[data-c=n]').value.trim(), tel: x.querySelector('[data-c=t]')?.value.trim() || '' }));
+}
 function pintarSugeridos() {
-  const f = [...document.querySelectorAll('#iSugeridos input')]; if (f.length) sugeridosDatos = f.map((x) => x.value);
+  const f = leerSugeridos(); if (f.length) { sugeridosDatos = f.map((x) => x.nombre); telSugDatos = f.map((x) => x.tel); }
   const n = Math.max(1, Math.min(21, (parseInt($('iAcomp').value, 10) || 0) + 1));
-  $('iSugeridos').innerHTML = Array.from({ length: n }, (_, k) => `<input maxlength="80" placeholder="Persona ${k + 1}" aria-label="Persona invitada ${k + 1}" value="${esc(sugeridosDatos[k] || '')}">`).join('');
+  $('iSugeridos').innerHTML = Array.from({ length: n }, (_, k) => `<div class="fs" style="display:flex;gap:6px;flex-wrap:wrap">
+    <input data-c="n" maxlength="80" style="flex:1 1 180px" placeholder="${k === 0 ? 'Titular (recibe el enlace)' : 'Acompañante ' + k}" aria-label="Persona invitada ${k + 1}" value="${esc(sugeridosDatos[k] || '')}">
+    ${k === 0 ? '<span class="ph" style="flex:1 1 150px;align-self:center">Usa el teléfono de arriba</span>' : `<input data-c="t" type="tel" maxlength="20" style="flex:1 1 150px" placeholder="WhatsApp (opcional)" aria-label="Teléfono acompañante ${k}" value="${esc(telSugDatos[k] || '')}">`}</div>`).join('');
 }
 $('iEstado').onchange = estadoCampos; $('iAcomp').oninput = () => { estadoCampos(); pintarSugeridos(); }; $('iAsis').oninput = estadoCampos;
 $('bNuevo').onclick = () => abrirInv(null);
@@ -652,12 +685,13 @@ $('fInv').onsubmit = async (e) => {
   const estado = $('iEstado').value, acomp = Math.max(0, Math.min(20, parseInt($('iAcomp').value, 10) || 0));
   const fila = {
     nombre: $('iNombre').value.trim(), telefono: limpiarTel($('iTel').value), categoria: $('iCat').value.trim() || 'General',
-    acompanantes_max: acomp, mesa_id: $('iMesa').value || null, nombres_sugeridos: (() => { const l = [...document.querySelectorAll('#iSugeridos input')].map((x) => x.value.trim()); while (l.length && !l[l.length - 1]) l.pop(); return l; })(), mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
+    acompanantes_max: acomp, mesa_id: $('iMesa').value || null, ...(() => { const l = leerSugeridos(); while (l.length && !l[l.length - 1].nombre && !l[l.length - 1].tel) l.pop(); return { nombres_sugeridos: l.map((x) => x.nombre), telefonos_sugeridos: l.map((x, k) => k ? limpiarTel(x.tel) || '' : '') }; })(), mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
     estado, asistentes: estado === 'confirmado' ? parseInt($('iAsis').value, 10) || 1 : 0,
     nombres_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp input')].map((x) => x.value.trim()) : [],
     tipos_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp select')].map((x) => x.value) : []
   };
   if (!fila.nombre) { $('iErr').textContent = 'Escribe el nombre.'; return; }
+  if (fila.telefonos_sugeridos.some((t) => t && !/^\+?[0-9 ()-]{7,20}$/.test(t))) { $('iErr').textContent = 'Revisa el teléfono de los acompañantes.'; return; }
   if (estado === 'confirmado') { const t = fila.tipos_asistentes; if (t.every((x) => !x)) fila.tipos_asistentes = []; else if (t.some((x) => !x)) { $('iErr').textContent = 'Indica el tipo (adulto, niño o bebé) de cada persona, o déjalos todos sin marcar.'; return; } }
   if (estado === 'confirmado' && fila.asistentes > acomp + 1) { $('iErr').textContent = `Con ${acomp} acompañantes el máximo es ${acomp + 1} personas.`; return; }
   if (!prev || prev.estado !== estado || prev.asistentes !== fila.asistentes) { if (estado !== 'pendiente') { fila.respondido_en = new Date().toISOString(); fila.respuesta_origen = 'admin'; } else { fila.respondido_en = null; fila.respuesta_origen = null; } }
@@ -680,11 +714,11 @@ $('iRegenerar').onclick = async () => {
 let impFilas = [];
 const COLS = { nombre: ['nombre', 'nombres', 'invitado', 'invitados', 'familia', 'name'], telefono: ['telefono', 'celular', 'whatsapp', 'movil', 'phone', 'tel'],
   categoria: ['categoria', 'grupo', 'category'], acompanantes: ['acompanantes', 'acompanantesautorizados', 'acompanantesmax', 'acompanante'],
-  cupos: ['cupos', 'cuposautorizados', 'personas', 'pases'], mensaje: ['mensaje', 'mensajepersonalizado', 'dedicatoria'], mesa: ['mesa'], notas: ['notas', 'nota', 'observaciones'], asistentes: ['asistentes', 'integrantes', 'nombresasistentes', 'personasinvitadas', 'asistentesseparadosporcoma'] };
+  cupos: ['cupos', 'cuposautorizados', 'personas', 'pases'], mensaje: ['mensaje', 'mensajepersonalizado', 'dedicatoria'], mesa: ['mesa'], notas: ['notas', 'nota', 'observaciones'], asistentes: ['asistentes', 'integrantes', 'nombresasistentes', 'personasinvitadas', 'asistentesseparadosporcoma'], telasist: ['telefonosasistentes', 'telefonosacompanantes', 'whatsappacompanantes', 'telefonosacompanantesseparadosporcoma'] };
 $('bImportar').onclick = () => { impFilas = []; $('impArchivo').value = ''; $('impPrev').innerHTML = ''; $('impMsg').textContent = ''; $('impOk').disabled = true; $('dImp').showModal(); };
 $('impPlantilla').onclick = () => {
-  const ws = XLSX.utils.aoa_to_sheet([['Nombre', 'Telefono', 'Categoria', 'Acompanantes', 'Asistentes (separados por coma)', 'Mensaje', 'Mesa']]);
-  ws['!cols'] = [{ wch: 32 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 44 }, { wch: 40 }, { wch: 14 }];
+  const ws = XLSX.utils.aoa_to_sheet([['Nombre', 'Telefono', 'Categoria', 'Acompanantes', 'Asistentes (separados por coma)', 'Telefonos acompanantes (separados por coma)', 'Mensaje', 'Mesa']]);
+  ws['!cols'] = [{ wch: 32 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 44 }, { wch: 44 }, { wch: 40 }, { wch: 14 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Invitados'); XLSX.writeFile(wb, 'plantilla-invitados.xlsx');
 };
 $('impArchivo').onchange = async (e) => {
@@ -711,11 +745,14 @@ $('impArchivo').onchange = async (e) => {
       const sug = g('asistentes').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 21);
       let ac = g('acompanantes') !== '' ? parseInt(g('acompanantes'), 10) : g('cupos') !== '' ? parseInt(g('cupos'), 10) - 1 : Math.max(0, sug.length - 1);
       if (sug.length > ac + 1) errores.push(`${sug.length} nombres para ${ac + 1} cupos`);
+      const tels = g('telasist').split(/[,;\n]/).map((x) => x.replace(/\./g, '').trim()).filter(Boolean);
+      if (tels.some((t) => !/^\+?[0-9 ()-]{7,20}$/.test(t))) errores.push('teléfono de acompañante inválido');
+      const telSug = tels.length ? ['', ...tels] : [];
       if (isNaN(ac) || ac < 0 || ac > 20) { errores.push('acompañantes inválidos'); ac = 0; }
       const mesaTxt = g('mesa'); const mesa_id = mesaTxt ? mesasPorNombre[norm(mesaTxt)] || null : null;
       const dup = existentes.has(norm(nombre) + '|' + telWa(tel));
       return { fila: k + 2, errores, dup, mesaTxt, mesaNoExiste: !!mesaTxt && !mesa_id,
-        datos: { nombre: nombre.slice(0, 120), telefono: tel, categoria: (g('categoria') || 'General').slice(0, 40), acompanantes_max: ac, nombres_sugeridos: sug.map((x) => x.slice(0, 80)), mensaje_personalizado: g('mensaje').slice(0, 1000), notas: g('notas').slice(0, 1000), mesa_id } };
+        datos: { nombre: nombre.slice(0, 120), telefono: tel, categoria: (g('categoria') || 'General').slice(0, 40), acompanantes_max: ac, nombres_sugeridos: sug.map((x) => x.slice(0, 80)), telefonos_sugeridos: telSug.slice(0, 21), mensaje_personalizado: g('mensaje').slice(0, 1000), notas: g('notas').slice(0, 1000), mesa_id } };
     });
     previaImp();
   } catch (err) { $('impMsg').className = 'msg err'; $('impMsg').textContent = err.message; $('impOk').disabled = true; }
@@ -776,14 +813,35 @@ async function marcarEnvio(i, rec) {
   if (error) return fallo(error);
   invs = invs.map((x) => x.id === i.id ? data : x); setTimeout(pintar, 400);
 }
+function acompanantesConTel() {
+  const out = [];
+  invs.filter((i) => i.estado !== 'rechazado').forEach((i) => (i.telefonos_sugeridos || []).forEach((t, k) => { if (k > 0 && t) out.push({ i, k, nombre: (i.nombres_sugeridos || [])[k] || `Acompañante ${k}`, tel: t, avisado: (i.avisos_acompanantes || {})[k] }); }));
+  return out;
+}
+function textoAcomp(i, k) {
+  const vals = { nombre: (i.nombres_sugeridos || [])[k] || '', titular: (i.nombres_sugeridos || [])[0] || i.nombre, invitacion: i.nombre, novios: novios(), fecha: B.fechaLarga(ev.fecha), hora: B.hora12(ev.hora.slice(0, 5)), enlace: B.enlaceInvitacion(i.token) };
+  return (ev.plantilla_acompanante || '').replace(/\{(\w+)\}/g, (m, x) => x in vals ? vals[x] : m).replace(/\n{3,}/g, '\n\n').trim();
+}
 function pEnvios() {
+  const acs = acompanantesConTel();
   const grupos = {
     porEnviar: ['Por enviar', invs.filter((i) => !i.enviado_en)],
     recordar: ['Recordatorios', invs.filter((i) => i.enviado_en && i.estado === 'pendiente')],
-    enviadas: ['Enviadas', invs.filter((i) => i.enviado_en)]
+    enviadas: ['Enviadas', invs.filter((i) => i.enviado_en)],
+    acompanantes: ['Acompañantes', acs.filter((a) => !a.avisado)]
   };
   $('subEnvios').innerHTML = Object.entries(grupos).map(([k, [t, l]]) => `<button aria-pressed="${k === subEnvio}" data-s="${k}">${t} (${l.length})</button>`).join('');
   const rec = subEnvio === 'recordar', lista = grupos[subEnvio][1];
+  $('plInv').value = ev.plantilla_invitacion; $('plRec').value = ev.plantilla_recordatorio; $('plRecAb').value = ev.plantilla_recordatorio_abierta || ''; $('plAcomp').value = ev.plantilla_acompanante || '';
+  if (subEnvio === 'acompanantes') {
+    $('listaEnvios').innerHTML = `<p class="ph" style="margin-top:0">Avisa a los acompañantes que tienen WhatsApp registrado. El enlace lo maneja el titular de cada invitación. ${acs.length - lista.length ? `Ya avisados: ${acs.length - lista.length}.` : ''}</p>` + (acs.length ? acs.sort((a, b) => !!a.avisado - !!b.avisado).map((a) => `<div class="envio" data-id="${esc(a.i.id)}" data-k="${a.k}">
+      <div class="cab"><b>${esc(a.nombre)}</b><span class="chip">${a.avisado ? 'Avisado' : 'Sin avisar'}</span><span class="chip ${a.i.estado}">${ESTADO[a.i.estado]}</span></div>
+      <div class="ph">${esc(a.tel)} · acompañante de ${esc((a.i.nombres_sugeridos || [])[0] || a.i.nombre)} (${esc(a.i.nombre)})${a.avisado ? ' · avisado ' + esc(B.fechaHora(a.avisado)) : ''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn wa peq" data-a="waAc" href="https://wa.me/${telWa(a.tel)}?text=${encodeURIComponent(textoAcomp(a.i, a.k))}" target="_blank" rel="noopener">${a.avisado ? 'Avisar de nuevo' : 'Avisar por WhatsApp'}</a><button class="btn sec peq" data-a="copiarAc">Copiar mensaje</button></div>
+      <details><summary>Ver mensaje</summary><pre>${esc(textoAcomp(a.i, a.k))}</pre></details></div>`).join('')
+      : '<p class="vacio">Ningún acompañante tiene WhatsApp registrado. Agrégalo al editar una invitación, en "Personas invitadas".</p>');
+    return;
+  }
   $('listaEnvios').innerHTML = lista.length ? lista.map((i) => `<div class="envio" data-id="${esc(i.id)}">
     <div class="cab"><b>${esc(i.nombre)}</b>${rec ? `<span class="chip">${i.aperturas ? 'Abrió el sobre' : 'Sin abrir'}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}</span></div>
     <div class="ph">${i.telefono ? esc(i.telefono) : 'Sin teléfono'}${i.enviado_en ? ` · enviada ${esc(B.fechaHora(i.enviado_en))}` : ''}${i.aperturas ? ` · abierta ${i.aperturas}×` : ''}${i.recordatorios ? ` · ${i.recordatorios} recordatorio(s), último ${esc(B.fechaHora(i.ultimo_recordatorio))}` : ''}</div>
@@ -795,19 +853,24 @@ function pEnvios() {
     </div>
     <details><summary>Ver mensaje</summary><pre>${esc(textoMensaje(i, rec))}</pre></details></div>`).join('')
     : `<p class="vacio">${subEnvio === 'porEnviar' ? 'Todas las invitaciones ya fueron enviadas.' : subEnvio === 'recordar' ? 'No hay invitaciones enviadas pendientes de respuesta.' : 'Aún no has enviado invitaciones.'}</p>`;
-  $('plInv').value = ev.plantilla_invitacion; $('plRec').value = ev.plantilla_recordatorio; $('plRecAb').value = ev.plantilla_recordatorio_abierta || '';
 }
 $('subEnvios').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { subEnvio = b.dataset.s; pEnvios(); } };
 $('listaEnvios').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const i = invs.find((x) => x.id === b.closest('.envio').dataset.id); const rec = subEnvio === 'recordar';
+  if (b.dataset.a === 'waAc' || b.dataset.a === 'copiarAc') {
+    const k = b.closest('.envio').dataset.k;
+    if (b.dataset.a === 'copiarAc') await copiar(textoAcomp(i, +k));
+    const { data, error } = await sb.from('invitados').update({ avisos_acompanantes: { ...(i.avisos_acompanantes || {}), [k]: new Date().toISOString() } }).eq('id', i.id).select().single();
+    if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); setTimeout(pEnvios, 400); return;
+  }
   if (b.dataset.a === 'wa') marcarEnvio(i, rec);
   if (b.dataset.a === 'copiar') { await copiar(textoMensaje(i, rec)); }
   if (b.dataset.a === 'marcar') marcarEnvio(i, false);
   if (b.dataset.a === 'desmarcar') { const { data, error } = await sb.from('invitados').update({ enviado_en: null }).eq('id', i.id).select().single(); if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pEnvios(); }
 };
 $('bGuardarPl').onclick = async () => {
-  const { data, error } = await sb.from('evento').update({ plantilla_invitacion: $('plInv').value, plantilla_recordatorio: $('plRec').value, plantilla_recordatorio_abierta: $('plRecAb').value }).eq('id', 1).select().single();
+  const { data, error } = await sb.from('evento').update({ plantilla_invitacion: $('plInv').value, plantilla_recordatorio: $('plRec').value, plantilla_recordatorio_abierta: $('plRecAb').value, plantilla_acompanante: $('plAcomp').value }).eq('id', 1).select().single();
   if (error) return fallo(error); ev = data; pEnvios(); toast('Mensajes guardados');
 };
 
@@ -904,7 +967,7 @@ const CAMPOS = [
   ['Ceremonia', [['lugar_nombre', 'Lugar', 'text', 120], ['lugar_direccion', 'Dirección', 'text', 200], ['lugar_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Recepción (opcional)', [['recepcion_nombre', 'Lugar', 'text', 120], ['recepcion_direccion', 'Dirección', 'text', 200], ['recepcion_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Vestimenta y regalos', [['vestimenta', 'Código de vestimenta', 'text', 80], ['vestimenta_detalle', 'Detalle (opcional)', 'text', 400], ['colores_reservados', 'Colores reservados (ej. blanco, verde y beige)', 'text', 200], ['regalos', 'Regalos / lluvia de sobres (opcional)', 'area', 600]]],
-  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number'], ['whatsapp_novios', 'WhatsApp de los novios para avisos (con 57, ej. 573184082667)', 'text', 15]]]
+  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number'], ['whatsapp_novios', 'WhatsApp de los novios para avisos (con 57, ej. 573184082667)', 'text', 15], ['dias_alerta', 'Días sin respuesta para alertar seguimiento', 'number']]]
 ];
 function pEvento() {
   const primer = invs[0];
@@ -967,6 +1030,7 @@ $('v-evento').addEventListener('submit', async (e) => {
   CAMPOS.forEach(([, cs]) => cs.forEach(([k, , t]) => { let v = $('e_' + k).value.trim();
     if (t === 'number') v = v ? parseInt(v, 10) : null; else if (t === 'date' && k !== 'fecha') v = v || null; cambios[k] = v; }));
   if (!cambios.novio || !cambios.novia || !cambios.fecha || !cambios.hora) return toast('Nombres, fecha y hora son obligatorios.', true);
+  cambios.dias_alerta = Math.max(1, Math.min(60, cambios.dias_alerta || 3));
   cambios.whatsapp_novios = (cambios.whatsapp_novios || '').replace(/\D/g, '');
   if (cambios.whatsapp_novios.length === 10 && cambios.whatsapp_novios[0] === '3') cambios.whatsapp_novios = '57' + cambios.whatsapp_novios;
   for (const k of ['lugar_mapa_url', 'recepcion_mapa_url']) if (cambios[k] && !/^https:\/\//.test(cambios[k])) return toast('Los enlaces de mapas deben empezar por https://', true);

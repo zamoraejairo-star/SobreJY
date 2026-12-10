@@ -678,3 +678,19 @@ begin
                   from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
                   order by s.creado_en desc limit 1));
 end $$;
+
+-- =====================================================================
+--  Alertas de seguimiento y avisos a acompañantes
+-- =====================================================================
+alter table public.evento add column if not exists dias_alerta int not null default 3 check (dias_alerta between 1 and 60);
+alter table public.evento add column if not exists plantilla_acompanante text not null default
+  E'Hola, {nombre} ✨\n\nHay noticias que merecen su propio sobre. Le enviamos uno a {titular} y tu nombre también está en él. 💌\n\nPídele que lo abra contigo.\n\nCon cariño,\nJairo Camilo Zamora & Yuneisy Lagos'
+  check (length(plantilla_acompanante) <= 2000);
+alter table public.invitados add column if not exists telefonos_sugeridos jsonb not null default '[]'::jsonb;
+alter table public.invitados add column if not exists avisos_acompanantes jsonb not null default '{}'::jsonb;
+alter table public.invitados drop constraint if exists telefonos_sugeridos_validos;
+alter table public.invitados add constraint telefonos_sugeridos_validos check (
+  jsonb_typeof(telefonos_sugeridos) = 'array' and jsonb_array_length(telefonos_sugeridos) <= 21
+  and not jsonb_path_exists(telefonos_sugeridos, '$[*] ? (@ != "" && !(@ like_regex "^\\+?[0-9 ()-]{7,20}$"))'));
+alter table public.invitados drop constraint if exists avisos_acompanantes_validos;
+alter table public.invitados add constraint avisos_acompanantes_validos check (jsonb_typeof(avisos_acompanantes) = 'object');
