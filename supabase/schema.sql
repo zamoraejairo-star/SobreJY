@@ -318,9 +318,15 @@ begin
 end $$;
 
 -- ---------- Permisos de ejecución -------------------------------------
-revoke execute on function public.validar_invitado() from public;
-revoke execute on function public.regenerar_token(uuid) from anon;
-revoke execute on function public.regenerar_codigo_galeria() from anon;
+alter function public.token_aleatorio() set search_path = public;
+alter function public.puestos(text, int, int) set search_path = public;
+alter function public.tocar_evento() set search_path = public;
+revoke execute on function public.validar_invitado() from public, anon, authenticated;
+revoke execute on function public.evento_publico() from public, anon, authenticated;
+revoke execute on function public.regenerar_token(uuid) from public, anon;
+revoke execute on function public.regenerar_codigo_galeria() from public, anon;
+grant execute on function public.regenerar_token(uuid) to authenticated;
+grant execute on function public.regenerar_codigo_galeria() to authenticated;
 grant execute on function public.ver_invitacion(text, boolean) to anon, authenticated;
 grant execute on function public.responder_invitacion(text, boolean, int, jsonb, text, text) to anon, authenticated;
 grant execute on function public.ver_galeria(text) to anon, authenticated;
