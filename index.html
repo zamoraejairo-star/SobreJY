@@ -252,8 +252,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=13"></script>
-<script src="common.js?v=13"></script>
+<script src="config.js?v=14"></script>
+<script src="common.js?v=14"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -266,6 +266,7 @@ const icono = {
   anillos: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="15" cy="24" r="9"/><circle cx="25" cy="24" r="9"/><path d="M12 9l3-4 3 4-3 3z"/></svg>',
   copa: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11 6h8l-1 10a3 3 0 01-6 0zM15 19v13M11 32h8M21 6h8l-1 10a3 3 0 01-6 0zM25 19v13M21 32h8"/></svg>',
   traje: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 6l6 8 6-8M14 6l-7 5 3 23h20l3-23-7-5M20 14v20M17 9l3 5 3-5"/></svg>',
+  maleta: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="8" y="13" width="24" height="19" rx="3"/><path d="M15 13V9a2 2 0 012-2h6a2 2 0 012 2v4M14 13v19M26 13v19M12 35h2M26 35h2"/></svg>',
   reloj: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="20" cy="20" r="13"/><path d="M20 12v8l5 4"/></svg>'
 };
 
@@ -311,7 +312,7 @@ function pintar() {
 
   const tarj = [];
   const lugarHtml = (titulo, ic, nombre, dir, url) => `<div class="tarjeta"><div class="ico">${icono[ic]}</div><h3>${titulo}</h3>
-      <p><b style="font-weight:500;color:var(--ink)">${B.esc(nombre)}</b></p>${dir ? `<p>${B.esc(dir)}</p>` : ''}
+      <p><b style="font-weight:500;color:var(--ink)">${B.esc(nombre)}</b></p>${dir || ev.ciudad ? `<p>${B.esc([dir, ev.ciudad].filter(Boolean).join(' · '))}</p>` : ''}
       ${url && /^https:\/\//.test(url) ? `<div class="btns"><a class="btn" href="${B.esc(url)}" target="_blank" rel="noopener">Cómo llegar</a></div>` : ''}</div>`;
   tarj.push(`<div class="tarjeta"><div class="ico">${icono.reloj}</div><h3>${B.esc(B.fechaLarga(ev.fecha).replace(/^./, (c) => c.toUpperCase()))}</h3><p>${B.esc(B.hora12(ev.hora))}</p></div>`);
   if (ev.lugar_nombre) tarj.push(lugarHtml('Ceremonia', 'anillos', ev.lugar_nombre, ev.lugar_direccion, ev.lugar_mapa_url));
@@ -324,12 +325,13 @@ function pintar() {
       ${ev.vestimenta ? `<p><b style="font-weight:500;color:var(--ink)">${B.esc(ev.vestimenta)}</b></p>` : ''}${ev.vestimenta_detalle ? `<p>${B.esc(ev.vestimenta_detalle)}</p>` : ''}
       ${ev.colores_reservados ? `<div class="reservados">Se reserva el uso de los colores <b style="font-weight:500">${B.esc(ev.colores_reservados)}</b>. Te agradecemos no vestir estos colores.${muestras ? `<div class="muestras">${muestras}</div>` : ''}</div>` : ''}</div>`);
   }
+  if (ev.nota_viajeros) tarj.push(`<div class="tarjeta"><div class="ico">${icono.maleta}</div><h3>Si vienes de viaje</h3><p style="white-space:pre-line">${B.esc(ev.nota_viajeros)}</p></div>`);
   $('detalles').innerHTML = tarj.join('');
 
   // Calendario
   const ini0 = B.instanteEvento(ev), fin0 = new Date(ini0.getTime() + 6 * 3600e3);
   const z = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lugar = [ev.lugar_nombre, ev.lugar_direccion].filter(Boolean).join(', ');
+  const lugar = [ev.lugar_nombre, ev.lugar_direccion, ev.ciudad].filter(Boolean).join(', ');
   const titulo = `Matrimonio ${nombreCorto(ev.novio)} & ${nombreCorto(ev.novia)}`;
   $('gcal').href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(titulo)}&dates=${z(ini0)}/${z(fin0)}&location=${encodeURIComponent(lugar)}&details=${encodeURIComponent(location.href.split('&')[0])}`;
   $('ics').onclick = () => {

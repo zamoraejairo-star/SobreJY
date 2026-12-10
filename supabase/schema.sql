@@ -694,3 +694,28 @@ alter table public.invitados add constraint telefonos_sugeridos_validos check (
   and not jsonb_path_exists(telefonos_sugeridos, '$[*] ? (@ != "" && !(@ like_regex "^\\+?[0-9 ()-]{7,20}$"))'));
 alter table public.invitados drop constraint if exists avisos_acompanantes_validos;
 alter table public.invitados add constraint avisos_acompanantes_validos check (jsonb_typeof(avisos_acompanantes) = 'object');
+
+-- =====================================================================
+--  Ciudad y nota para invitados que viajan
+-- =====================================================================
+alter table public.evento add column if not exists ciudad text not null default 'Villavicencio, Meta, Colombia' check (length(ciudad) <= 120);
+alter table public.evento add column if not exists nota_viajeros text not null default
+  'Nuestra celebración será en Villavicencio, Meta (Colombia). Con mucho cariño te contamos que la invitación no incluye alojamiento ni gastos de traslado. Si vienes de otra ciudad o país, te recomendamos planear tu viaje con anticipación. ¡Nos hará muy felices verte!'
+  check (length(nota_viajeros) <= 800);
+
+create or replace function public.evento_publico()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'novio', novio, 'novia', novia, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'),
+    'zona_horaria', zona_horaria, 'titulo', titulo, 'mensaje_principal', mensaje_principal,
+    'frase', frase, 'historia', historia,
+    'lugar_nombre', lugar_nombre, 'lugar_direccion', lugar_direccion, 'lugar_mapa_url', lugar_mapa_url,
+    'recepcion_nombre', recepcion_nombre, 'recepcion_direccion', recepcion_direccion, 'recepcion_mapa_url', recepcion_mapa_url,
+    'ciudad', ciudad, 'nota_viajeros', nota_viajeros,
+    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'colores_reservados', colores_reservados, 'regalos', regalos,
+    'portada_path', portada_path, 'tarjeta_path', tarjeta_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
+    'whatsapp_novios', whatsapp_novios, 'mensaje_rechazo', mensaje_rechazo,
+    'galeria_codigo', case when galeria_activa then galeria_codigo end
+  ) from evento where id = 1
+$$;
+revoke execute on function public.evento_publico() from public, anon, authenticated;
