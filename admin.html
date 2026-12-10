@@ -179,9 +179,10 @@ nav.tabs svg{width:20px;height:20px}
   <div id="listaEnvios"></div>
   <details class="card" style="margin-top:16px">
     <summary style="cursor:pointer;font-weight:500">Editar mensajes de WhatsApp</summary>
-    <p class="ph">Variables disponibles: <code>{nombre}</code> <code>{novios}</code> <code>{fecha}</code> <code>{hora}</code> <code>{lugar}</code> <code>{cupos}</code> <code>{mensaje}</code> <code>{enlace}</code></p>
+    <p class="ph">Variables disponibles: <code>{nombre}</code> <code>{novios}</code> <code>{fecha}</code> <code>{hora}</code> <code>{lugar}</code> <code>{cupos}</code> <code>{mensaje}</code> <code>{limite}</code> <code>{enlace}</code></p>
     <label for="plInv">Mensaje de invitación</label><textarea id="plInv" rows="8" maxlength="2000"></textarea>
-    <label for="plRec" style="margin-top:12px">Mensaje de recordatorio</label><textarea id="plRec" rows="6" maxlength="2000"></textarea>
+    <label for="plRec" style="margin-top:12px">Recordatorio · aún no abre el sobre</label><textarea id="plRec" rows="6" maxlength="2000"></textarea>
+    <label for="plRecAb" style="margin-top:12px">Recordatorio · ya abrió el sobre pero no ha respondido</label><textarea id="plRecAb" rows="6" maxlength="2000"></textarea>
     <button class="btn" id="bGuardarPl" style="margin-top:12px">Guardar mensajes</button>
   </details>
 </section>
@@ -371,8 +372,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=5"></script>
-<script src="common.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="common.js?v=6"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -739,8 +740,9 @@ $('dExp').onclick = (e) => {
 // ---------- Envíos ----------
 function textoMensaje(i, rec) {
   const lugar = [ev.lugar_nombre, ev.lugar_direccion].filter(Boolean).join(', ');
-  const vals = { nombre: i.nombre, novios: novios(), fecha: B.fechaLarga(ev.fecha), hora: B.hora12(ev.hora.slice(0, 5)), lugar, cupos: String(i.acompanantes_max + 1), mensaje: i.mensaje_personalizado || '', enlace: B.enlaceInvitacion(i.token) };
-  return (rec ? ev.plantilla_recordatorio : ev.plantilla_invitacion).replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m).replace(/\n{3,}/g, '\n\n').trim();
+  const vals = { nombre: i.nombre, novios: novios(), fecha: B.fechaLarga(ev.fecha), hora: B.hora12(ev.hora.slice(0, 5)), lugar, cupos: String(i.acompanantes_max + 1), mensaje: i.mensaje_personalizado || '', limite: ev.fecha_limite_respuesta ? B.fechaCorta(ev.fecha_limite_respuesta) : B.fechaCorta(ev.fecha), enlace: B.enlaceInvitacion(i.token) };
+  const pl = !rec ? ev.plantilla_invitacion : (i.aperturas > 0 && ev.plantilla_recordatorio_abierta ? ev.plantilla_recordatorio_abierta : ev.plantilla_recordatorio);
+  return pl.replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m).replace(/\n{3,}/g, '\n\n').trim();
 }
 const urlWa = (i, rec) => `https://wa.me/${telWa(i.telefono)}?text=${encodeURIComponent(textoMensaje(i, rec))}`;
 async function marcarEnvio(i, rec) {
@@ -759,7 +761,7 @@ function pEnvios() {
   $('subEnvios').innerHTML = Object.entries(grupos).map(([k, [t, l]]) => `<button aria-pressed="${k === subEnvio}" data-s="${k}">${t} (${l.length})</button>`).join('');
   const rec = subEnvio === 'recordar', lista = grupos[subEnvio][1];
   $('listaEnvios').innerHTML = lista.length ? lista.map((i) => `<div class="envio" data-id="${esc(i.id)}">
-    <div class="cab"><b>${esc(i.nombre)}</b><span class="chip ${i.estado}">${ESTADO[i.estado]}</span></div>
+    <div class="cab"><b>${esc(i.nombre)}</b>${rec ? `<span class="chip">${i.aperturas ? 'Abrió el sobre' : 'Sin abrir'}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}</span></div>
     <div class="ph">${i.telefono ? esc(i.telefono) : 'Sin teléfono'}${i.enviado_en ? ` · enviada ${esc(B.fechaHora(i.enviado_en))}` : ''}${i.aperturas ? ` · abierta ${i.aperturas}×` : ''}${i.recordatorios ? ` · ${i.recordatorios} recordatorio(s), último ${esc(B.fechaHora(i.ultimo_recordatorio))}` : ''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${i.telefono ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, rec))}" target="_blank" rel="noopener">${rec ? 'Enviar recordatorio' : subEnvio === 'enviadas' ? 'Reenviar' : 'Enviar por WhatsApp'}</a>` : ''}
@@ -769,7 +771,7 @@ function pEnvios() {
     </div>
     <details><summary>Ver mensaje</summary><pre>${esc(textoMensaje(i, rec))}</pre></details></div>`).join('')
     : `<p class="vacio">${subEnvio === 'porEnviar' ? 'Todas las invitaciones ya fueron enviadas.' : subEnvio === 'recordar' ? 'No hay invitaciones enviadas pendientes de respuesta.' : 'Aún no has enviado invitaciones.'}</p>`;
-  $('plInv').value = ev.plantilla_invitacion; $('plRec').value = ev.plantilla_recordatorio;
+  $('plInv').value = ev.plantilla_invitacion; $('plRec').value = ev.plantilla_recordatorio; $('plRecAb').value = ev.plantilla_recordatorio_abierta || '';
 }
 $('subEnvios').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) { subEnvio = b.dataset.s; pEnvios(); } };
 $('listaEnvios').onclick = async (e) => {
@@ -781,7 +783,7 @@ $('listaEnvios').onclick = async (e) => {
   if (b.dataset.a === 'desmarcar') { const { data, error } = await sb.from('invitados').update({ enviado_en: null }).eq('id', i.id).select().single(); if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pEnvios(); }
 };
 $('bGuardarPl').onclick = async () => {
-  const { data, error } = await sb.from('evento').update({ plantilla_invitacion: $('plInv').value, plantilla_recordatorio: $('plRec').value }).eq('id', 1).select().single();
+  const { data, error } = await sb.from('evento').update({ plantilla_invitacion: $('plInv').value, plantilla_recordatorio: $('plRec').value, plantilla_recordatorio_abierta: $('plRecAb').value }).eq('id', 1).select().single();
   if (error) return fallo(error); ev = data; pEnvios(); toast('Mensajes guardados');
 };
 

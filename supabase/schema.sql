@@ -49,14 +49,16 @@ create table if not exists public.evento (
   fotos                  jsonb not null default '[]'::jsonb check (jsonb_typeof(fotos) = 'array'),
   fecha_limite_respuesta date,
   capacidad_total        int check (capacidad_total is null or capacidad_total > 0),
-  plantilla_invitacion   text not null default E'Hola {nombre} 💍\n\nCon mucha alegría te invitamos a nuestro matrimonio el {fecha} a las {hora}.\n\n{mensaje}\n\nAbre tu invitación y confirma tu asistencia aquí:\n{enlace}\n\nCon cariño,\n{novios}',
-  plantilla_recordatorio text not null default E'Hola {nombre} 🌸\n\nTe recordamos que aún no hemos recibido tu confirmación para nuestro matrimonio del {fecha}. Nos encantaría contar contigo.\n\nPuedes responder aquí:\n{enlace}\n\n{novios}',
+  plantilla_invitacion   text not null default E'Hola, {nombre} ✨\n\nHay noticias que merecen su propio sobre. Preparamos uno para ti y nos hace mucha ilusión que lo abras. 💌\n\nAbre tu sobre aquí 👇\n{enlace}\n\nCon cariño,\nJairo Camilo Zamora & Yuneisy Lagos',
+  plantilla_recordatorio text not null default E'Hola, {nombre} ✨\n\nTu sobre sigue esperándote… Lo preparamos con mucho cariño y todavía no lo has abierto. 💌\n\nÁbrelo aquí 👇\n{enlace}\n\nCon cariño,\nJairo Camilo Zamora & Yuneisy Lagos',
+  plantilla_recordatorio_abierta text not null default E'Hola, {nombre} 🌿\n\n¡Gracias por abrir tu sobre! Aún no hemos recibido tu confirmación y nos encantaría contar contigo el {fecha} a las {hora} 🤍\n\nPor favor confírmanos antes del {limite} aquí 👇\n{enlace}\n\nCon cariño,\nJairo Camilo Zamora & Yuneisy Lagos',
   galeria_codigo         text not null default left(public.token_aleatorio(), 12),
   galeria_activa         boolean not null default true,
   actualizado_en         timestamptz not null default now()
 );
 insert into public.evento (id) values (1) on conflict (id) do nothing;
 alter table public.evento add column if not exists tarjeta_path text;
+alter table public.evento add column if not exists plantilla_recordatorio_abierta text not null default '';
 alter table public.evento add column if not exists colores_reservados text not null default '' check (length(colores_reservados) <= 200);
 
 create table if not exists public.mesas (
