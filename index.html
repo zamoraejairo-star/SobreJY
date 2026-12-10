@@ -218,9 +218,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 </footer>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js?v=3"></script>
+<script src="common.js?v=3"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -420,7 +420,8 @@ function revelar() {
 }
 
 async function iniciar() {
-  if (!B.configurado || !B.sb) return fallar('Falta configurar', 'Edita config.js con la URL y la clave pública de Supabase.');
+  if (!B.configurado) return fallar('Falta configurar', 'Edita config.js con la URL y la clave pública de Supabase.');
+  if (!B.sb) return fallar('Sin conexión', 'No pudimos cargar tu invitación. Revisa tu internet y vuelve a abrir el enlace.');
   if (!token) return fallar('Invitación personal', 'Esta invitación se abre con el enlace personal que te enviaron los novios.');
   const t = setTimeout(() => { if (!datos) fallar('Sin conexión', 'No pudimos cargar tu invitación. Revisa tu internet y vuelve a abrir el enlace.'); }, 15000);
   const { data, error } = await B.sb.rpc('ver_invitacion', { p_token: token, p_registrar: !vistaPrevia });

@@ -64,5 +64,6 @@
     return t;
   };
 
-  window.Boda = { sb, configurado, esc, fechaLarga, fechaCorta, hora12, fechaHora, instanteEvento, urlFoto, baseUrl, enlaceInvitacion, enlaceGaleria, idAleatorio, comprimir, mensajeError, MESES };
+  const libCargada = !!window.supabase;
+  window.Boda = { sb, configurado, libCargada, esc, fechaLarga, fechaCorta, hora12, fechaHora, instanteEvento, urlFoto, baseUrl, enlaceInvitacion, enlaceGaleria, idAleatorio, comprimir, mensajeError, MESES };
 })();

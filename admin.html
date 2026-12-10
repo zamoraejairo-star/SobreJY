@@ -349,11 +349,11 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 </style>
 <div id="imprimir"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=3"></script>
+<script src="common.js?v=3"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -894,7 +894,7 @@ $('gFotos').onclick = async (e) => {
 
 // ---------- inicio ----------
 (async () => {
-  if (!sb) { mostrarLogin('Falta configurar config.js con la URL y la clave pública de Supabase.'); $('fLogin').querySelectorAll('input,button').forEach((x) => x.disabled = true); return; }
+  if (!sb) { mostrarLogin(B.configurado ? 'No se pudo cargar la conexión con la base de datos. Revisa tu internet y recarga la página.' : 'Falta configurar config.js con la URL y la clave pública de Supabase.'); $('fLogin').querySelectorAll('input,button').forEach((x) => x.disabled = true); return; }
   sb.auth.onAuthStateChange((evento) => { if (evento === 'PASSWORD_RECOVERY') { $('vApp').hidden = true; $('vLogin').hidden = false; $('fLogin').hidden = true; $('fNueva').hidden = false; } });
   const { data } = await sb.auth.getSession();
   if (data.session && !location.hash.includes('type=recovery')) entrar(); else mostrarLogin('');
