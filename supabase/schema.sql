@@ -44,6 +44,8 @@ create table if not exists public.evento (
   vestimenta_detalle     text not null default '' check (length(vestimenta_detalle) <= 400),
   regalos                text not null default '' check (length(regalos) <= 600),
   portada_path           text,
+  tarjeta_path           text,
+  colores_reservados     text not null default '' check (length(colores_reservados) <= 200),
   fotos                  jsonb not null default '[]'::jsonb check (jsonb_typeof(fotos) = 'array'),
   fecha_limite_respuesta date,
   capacidad_total        int check (capacidad_total is null or capacidad_total > 0),
@@ -54,6 +56,8 @@ create table if not exists public.evento (
   actualizado_en         timestamptz not null default now()
 );
 insert into public.evento (id) values (1) on conflict (id) do nothing;
+alter table public.evento add column if not exists tarjeta_path text;
+alter table public.evento add column if not exists colores_reservados text not null default '' check (length(colores_reservados) <= 200);
 
 create table if not exists public.mesas (
   id        uuid primary key default gen_random_uuid(),
@@ -190,8 +194,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'frase', frase, 'historia', historia,
     'lugar_nombre', lugar_nombre, 'lugar_direccion', lugar_direccion, 'lugar_mapa_url', lugar_mapa_url,
     'recepcion_nombre', recepcion_nombre, 'recepcion_direccion', recepcion_direccion, 'recepcion_mapa_url', recepcion_mapa_url,
-    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'regalos', regalos,
-    'portada_path', portada_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
+    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'colores_reservados', colores_reservados, 'regalos', regalos,
+    'portada_path', portada_path, 'tarjeta_path', tarjeta_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
     'galeria_codigo', case when galeria_activa then galeria_codigo end
   ) from evento where id = 1
 $$;

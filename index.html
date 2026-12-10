@@ -80,6 +80,19 @@ button,input,textarea,select{font:inherit;color:inherit}
 
 <main id="app" hidden>
 
+<!-- ============ Tarjeta de invitación ============ -->
+<style>
+.tarjeta-img{background:#f5efe3;padding:max(22px,env(safe-area-inset-top)) 14px 30px;text-align:center}
+.tarjeta-img img{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;border-radius:6px;box-shadow:0 24px 50px -22px rgba(40,50,30,.45)}
+.tarjeta-img .sigue{display:inline-flex;align-items:center;gap:8px;margin-top:20px;color:#3f5229;font-size:15px;text-decoration:none;min-height:44px;padding:8px 14px}
+.tarjeta-img .sigue svg{width:18px;height:18px;animation:baja 1.8s ease-in-out infinite}
+@keyframes baja{50%{transform:translateY(4px)}}
+</style>
+<section class="tarjeta-img" id="secTarjeta">
+  <img id="imgTarjeta" alt="Invitación al matrimonio de Jairo y Yuneisy" decoding="async">
+  <a class="sigue" href="#secPersonal">Ver detalles y confirmar asistencia <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></a>
+</section>
+
 <!-- ============ Portada ============ -->
 <style>
 .hero{position:relative;background:var(--vino);color:var(--rubor);text-align:center;padding:max(40px,env(safe-area-inset-top)) 20px 64px;overflow:hidden}
@@ -141,6 +154,10 @@ button,input,textarea,select{font:inherit;color:inherit}
 .carrusel::-webkit-scrollbar{display:none}
 .carrusel img{flex:0 0 78%;max-width:360px;aspect-ratio:4/5;object-fit:cover;border-radius:18px;scroll-snap-align:center}
 .historia{white-space:pre-line;color:var(--suave)}
+.reservados{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--rubor2);color:var(--ink);font-size:15px}
+.muestras{display:flex;justify-content:center;gap:10px;margin:8px 0 2px}
+.muestras span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--suave)}
+.muestras i{width:30px;height:30px;border-radius:50%;border:1px solid #d9cfc2;display:block}
 </style>
 
 <section class="sec revela" id="secPersonal">
@@ -219,8 +236,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="common.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -267,6 +284,7 @@ function pintar() {
   const f = B.fechaLarga(ev.fecha).split(' ');
   $('hDia').textContent = f[0]; $('hNum').textContent = f[1]; $('hMes').textContent = `${f[3]} ${f[5]}`;
   $('hHora').textContent = B.hora12(ev.hora);
+  $('imgTarjeta').src = ev.tarjeta_path ? B.urlFoto('fotos', ev.tarjeta_path) : 'img/invitacion.jpg';
   if (ev.portada_path) { const img = new Image(); img.alt = 'Foto de los novios'; img.src = B.urlFoto('fotos', ev.portada_path); $('arco').prepend(img); }
   ramas();
 
@@ -284,7 +302,14 @@ function pintar() {
   tarj.push(`<div class="tarjeta"><div class="ico">${icono.reloj}</div><h3>${B.esc(B.fechaLarga(ev.fecha).replace(/^./, (c) => c.toUpperCase()))}</h3><p>${B.esc(B.hora12(ev.hora))}</p></div>`);
   if (ev.lugar_nombre) tarj.push(lugarHtml('Ceremonia', 'anillos', ev.lugar_nombre, ev.lugar_direccion, ev.lugar_mapa_url));
   if (ev.recepcion_nombre) tarj.push(lugarHtml('Recepción', 'copa', ev.recepcion_nombre, ev.recepcion_direccion, ev.recepcion_mapa_url));
-  if (ev.vestimenta) tarj.push(`<div class="tarjeta"><div class="ico">${icono.traje}</div><h3>Código de vestimenta</h3><p><b style="font-weight:500;color:var(--ink)">${B.esc(ev.vestimenta)}</b></p>${ev.vestimenta_detalle ? `<p>${B.esc(ev.vestimenta_detalle)}</p>` : ''}</div>`);
+  if (ev.vestimenta || ev.vestimenta_detalle || ev.colores_reservados) {
+    const COL = { blanco: '#ffffff', verde: '#3f5229', beige: '#e8dcc4', negro: '#1d1d1d', rojo: '#b3261e', azul: '#2b4c7e', dorado: '#c6a15b', rosado: '#f1c4cf', gris: '#9a9a9a' };
+    const nombres = (ev.colores_reservados || '').split(/,|\sy\s/).map((c) => c.trim()).filter(Boolean);
+    const muestras = nombres.map((c) => { const hex = COL[c.toLowerCase()]; return hex ? `<span><i style="background:${hex}"></i>${B.esc(c)}</span>` : ''; }).join('');
+    tarj.push(`<div class="tarjeta"><div class="ico">${icono.traje}</div><h3>Código de vestimenta</h3>
+      ${ev.vestimenta ? `<p><b style="font-weight:500;color:var(--ink)">${B.esc(ev.vestimenta)}</b></p>` : ''}${ev.vestimenta_detalle ? `<p>${B.esc(ev.vestimenta_detalle)}</p>` : ''}
+      ${ev.colores_reservados ? `<div class="reservados">Se reserva el uso de los colores <b style="font-weight:500">${B.esc(ev.colores_reservados)}</b>. Te agradecemos no vestir estos colores.${muestras ? `<div class="muestras">${muestras}</div>` : ''}</div>` : ''}</div>`);
+  }
   $('detalles').innerHTML = tarj.join('');
 
   // Calendario

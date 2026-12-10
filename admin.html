@@ -352,8 +352,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=3"></script>
-<script src="common.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -781,7 +781,7 @@ const CAMPOS = [
   ['Textos de la invitación', [['titulo', 'Título', 'text', 80], ['frase', 'Frase o cita (opcional)', 'text', 300], ['mensaje_principal', 'Mensaje principal', 'area', 600], ['historia', 'Nuestra historia (opcional)', 'area', 2000]]],
   ['Ceremonia', [['lugar_nombre', 'Lugar', 'text', 120], ['lugar_direccion', 'Dirección', 'text', 200], ['lugar_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Recepción (opcional)', [['recepcion_nombre', 'Lugar', 'text', 120], ['recepcion_direccion', 'Dirección', 'text', 200], ['recepcion_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
-  ['Vestimenta y regalos', [['vestimenta', 'Código de vestimenta', 'text', 80], ['vestimenta_detalle', 'Detalle (colores a evitar, etc.)', 'text', 400], ['regalos', 'Regalos / lluvia de sobres (opcional)', 'area', 600]]],
+  ['Vestimenta y regalos', [['vestimenta', 'Código de vestimenta', 'text', 80], ['vestimenta_detalle', 'Detalle (opcional)', 'text', 400], ['colores_reservados', 'Colores reservados (ej. blanco, verde y beige)', 'text', 200], ['regalos', 'Regalos / lluvia de sobres (opcional)', 'area', 600]]],
   ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number']]]
 ];
 function pEvento() {
@@ -792,19 +792,21 @@ function pEvento() {
     return `<div class="${ancho.trim()}"><label for="${id}">${l}</label>${t === 'area' ? `<textarea id="${id}" rows="4" maxlength="${max}">${esc(val)}</textarea>` : `<input id="${id}" type="${t}" ${max ? `maxlength="${max}"` : ''} ${t === 'number' ? 'min="1"' : ''} value="${esc(val)}">`}</div>`; };
   $('fEvento').innerHTML = CAMPOS.map(([t, cs]) => `<div class="card"><h3>${t}</h3>${cs.map(campo).join('')}</div>`).join('') + `
     <div class="card"><h3>Fotografías</h3>
+      <div class="ancho"><label>Imagen de la invitación (lo primero que ven los invitados)</label><div class="fotos-ed" id="edTarjeta"></div></div>
       <div class="ancho"><label>Foto de portada</label><div class="fotos-ed" id="edPortada"></div></div>
       <div class="ancho"><label>Fotos de la historia (carrusel)</label><div class="fotos-ed" id="edFotos"></div></div>
-      <input type="file" id="edArchivo" accept="image/*" hidden><input type="file" id="edArchivos" accept="image/*" multiple hidden>
+      <input type="file" id="edArchivo" accept="image/*" hidden><input type="file" id="edTarjetaArch" accept="image/*" hidden><input type="file" id="edArchivos" accept="image/*" multiple hidden>
     </div>
     <div class="guardar-bar"><span class="ph" id="edEstado"></span><button class="btn" id="edGuardar">Guardar cambios</button></div>`;
   pFotosEvento();
 }
 function pFotosEvento() {
+  $('edTarjeta').innerHTML = `<div class="foto-ed"><img alt="Invitación" src="${esc(ev.tarjeta_path ? B.urlFoto('fotos', ev.tarjeta_path) : 'img/invitacion.jpg')}"><div class="ctl"><button type="button" data-a="subirTarjeta" aria-label="Reemplazar" title="Reemplazar">↻</button>${ev.tarjeta_path ? '<button type="button" data-a="quitarTarjeta" aria-label="Volver a la imagen original" title="Volver a la original">🗑</button>' : ''}</div></div>`;
   $('edPortada').innerHTML = ev.portada_path ? `<div class="foto-ed"><img alt="Portada" src="${esc(B.urlFoto('fotos', ev.portada_path))}"><div class="ctl"><span></span><button type="button" data-a="quitarPortada" aria-label="Quitar">🗑</button></div></div>` : '<button type="button" class="subir-foto" data-a="subirPortada">+ Subir portada</button>';
   $('edFotos').innerHTML = ev.fotos.map((p, k) => `<div class="foto-ed"><img alt="Foto ${k + 1}" src="${esc(B.urlFoto('fotos', p))}"><div class="ctl"><button type="button" data-a="izq" data-k="${k}" aria-label="Mover a la izquierda">‹</button><button type="button" data-a="quitar" data-k="${k}" aria-label="Quitar">🗑</button><button type="button" data-a="der" data-k="${k}" aria-label="Mover a la derecha">›</button></div></div>`).join('') + '<button type="button" class="subir-foto" data-a="subirFotos">+ Agregar fotos</button>';
 }
-async function subirFotoEvento(file) {
-  const blob = await B.comprimir(file, 1800);
+async function subirFotoEvento(file, max = 1800) {
+  const blob = await B.comprimir(file, max, 0.9);
   const path = `evento/${Date.now().toString(36)}${B.idAleatorio(10)}.jpg`;
   const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg' });
   if (error) throw error; return path;
@@ -819,17 +821,20 @@ $('v-evento').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const a = b.dataset.a, k = +b.dataset.k;
   if (a === 'subirPortada') $('edArchivo').click();
+  if (a === 'subirTarjeta') $('edTarjetaArch').click();
+  if (a === 'quitarTarjeta' && await confirmar('Volver a la imagen original', 'Se usará de nuevo la imagen de invitación publicada en el sitio.', 'Confirmar')) guardarFotos({ tarjeta_path: null }, ev.tarjeta_path);
   if (a === 'subirFotos') $('edArchivos').click();
   if (a === 'quitarPortada' && await confirmar('Quitar portada', 'La foto se eliminará de la invitación.', 'Quitar')) guardarFotos({ portada_path: null }, ev.portada_path);
   if (a === 'quitar' && await confirmar('Quitar foto', 'La foto se eliminará del carrusel.', 'Quitar')) { const f = [...ev.fotos]; const [p] = f.splice(k, 1); guardarFotos({ fotos: f }, p); }
   if ((a === 'izq' && k > 0) || (a === 'der' && k < ev.fotos.length - 1)) { const f = [...ev.fotos], j = a === 'izq' ? k - 1 : k + 1; [f[k], f[j]] = [f[j], f[k]]; guardarFotos({ fotos: f }); }
 });
 $('v-evento').addEventListener('change', async (e) => {
-  if (e.target.id !== 'edArchivo' && e.target.id !== 'edArchivos') return;
+  if (!['edArchivo', 'edArchivos', 'edTarjetaArch'].includes(e.target.id)) return;
   const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
   $('edEstado').textContent = 'Subiendo fotos…';
   try {
-    if (e.target.id === 'edArchivo') { const p = await subirFotoEvento(files[0]); await guardarFotos({ portada_path: p }, ev.portada_path); }
+    if (e.target.id === 'edTarjetaArch') { const p = await subirFotoEvento(files[0], 2400); await guardarFotos({ tarjeta_path: p }, ev.tarjeta_path); }
+    else if (e.target.id === 'edArchivo') { const p = await subirFotoEvento(files[0]); await guardarFotos({ portada_path: p }, ev.portada_path); }
     else { const nuevas = []; for (const f of files) nuevas.push(await subirFotoEvento(f)); await guardarFotos({ fotos: [...ev.fotos, ...nuevas] }); }
     $('edEstado').textContent = 'Fotos guardadas';
   } catch (err) { $('edEstado').textContent = ''; fallo(err); }
