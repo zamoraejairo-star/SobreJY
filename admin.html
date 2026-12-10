@@ -65,6 +65,7 @@ label{display:block;font-size:13px;color:var(--suave);margin:0 0 4px}
 .top .nombres{font-family:'Pinyon Script',cursive;font-size:34px;color:#fff;line-height:1.2}
 .top .faltan{font-size:14px;opacity:.85}
 .top .acc{margin-left:auto;display:flex;gap:8px}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e2c890;color:#4a1427;font-size:12px;font-weight:500;margin-left:4px}
 .top .acc button{background:transparent;color:var(--rubor);border:1px solid rgba(244,220,213,.35);border-radius:10px;min-height:38px;padding:6px 12px;cursor:pointer;font-size:14px}
 nav.tabs{display:flex;gap:4px;max-width:1240px;margin:10px auto 0;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{flex:none;border:0;background:transparent;color:var(--rubor);padding:12px 14px;border-radius:12px 12px 0 0;cursor:pointer;font-size:15px;min-height:44px}
@@ -91,7 +92,7 @@ nav.tabs svg{width:20px;height:20px}
 <header class="top">
   <div class="fila">
     <div><div class="nombres" id="tNombres">Jairo Camilo & Yuneisy</div><div class="faltan" id="tFaltan"></div></div>
-    <div class="acc"><button id="bRefrescar" title="Actualizar datos">Actualizar</button><button id="bSalir">Salir</button></div>
+    <div class="acc"><button id="bSol" title="Solicitudes de cupos">Cupos <span class="badge" id="solBadge" hidden>0</span></button><button id="bRefrescar" title="Actualizar datos">Actualizar</button><button id="bSalir">Salir</button></div>
   </div>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
@@ -123,6 +124,7 @@ nav.tabs svg{width:20px;height:20px}
 </style>
 <section id="v-resumen" hidden>
   <div class="titulo-vista"><h2>Resumen</h2></div>
+  <div id="solBanner"></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <div class="card"><h3>Estado de las invitaciones</h3><div id="rBarra"></div><div class="filas" id="rSeguimiento" style="margin-top:10px"></div></div>
@@ -331,6 +333,23 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
   </div>
 </form></dialog>
 
+<dialog id="dSol" style="width:min(640px,96vw)"><form method="dialog">
+  <div class="cab"><h3>Solicitudes de cupos</h3><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></div>
+  <div class="cuerpo" style="display:block">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span class="ph" id="notifEstado" style="margin-right:auto"></span><button type="button" class="btn sec peq" id="bNotif">Activar avisos en este dispositivo</button></div>
+    <div id="solLista"></div>
+  </div>
+</form></dialog>
+<style>
+.solic{border:1px solid var(--linea);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.solic.pend{border-color:#e6c27a;background:#fffaf0}
+.solic .cab2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.solic .cab2 b{font-weight:500;margin-right:auto}
+.solic .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.solic .ctl>div{flex:1 1 140px}.solic .ctl .n{flex:0 0 96px}
+.aviso-sol{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff7e6;border:1px solid #e6c27a;border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.aviso-sol b{font-weight:500;margin-right:auto}
+</style>
+
 <dialog id="dConf"><form method="dialog">
   <div class="cab"><h3 id="cTit">¿Confirmas?</h3></div>
   <div class="cuerpo" style="display:block"><p id="cTxt" style="margin:0"></p></div>
@@ -352,12 +371,12 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=4"></script>
-<script src="common.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="common.js?v=5"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
-let ev = null, invs = [], mesas = [], galFotos = [], vista = 'resumen', subEnvio = 'porEnviar', editId = null;
+let solicitudes = [], solVistas = null, ev = null, invs = [], mesas = [], galFotos = [], vista = 'resumen', subEnvio = 'porEnviar', editId = null;
 
 // ---------- utilidades de interfaz ----------
 let tToast;
@@ -415,13 +434,14 @@ $('bRefrescar').onclick = async () => { await cargar(); toast('Datos actualizado
 
 // ---------- datos ----------
 async function cargar() {
-  const [e, i, m] = await Promise.all([
+  const [e, i, m, sc] = await Promise.all([
     sb.from('evento').select('*').eq('id', 1).single(),
     sb.from('invitados').select('*').order('nombre').range(0, 4999),
-    sb.from('mesas').select('*').order('orden').order('nombre')
+    sb.from('mesas').select('*').order('orden').order('nombre'),
+    sb.from('solicitudes_cupos').select('*').order('creado_en', { ascending: false }).range(0, 999)
   ]);
-  const err = e.error || i.error || m.error; if (err) { fallo(err); return; }
-  ev = e.data; invs = i.data; mesas = m.data;
+  const err = e.error || i.error || m.error || sc.error; if (err) { fallo(err); return; }
+  ev = e.data; invs = i.data; mesas = m.data; avisarNuevas(sc.data); solicitudes = sc.data; pintarSolBadge();
   $('tNombres').textContent = novios();
   const dias = Math.ceil((B.instanteEvento(ev) - Date.now()) / 864e5);
   $('tFaltan').textContent = dias > 0 ? `Faltan ${dias} ${dias === 1 ? 'día' : 'días'} · ${B.fechaCorta(ev.fecha)}, ${B.hora12(ev.hora.slice(0, 5))}` : dias === 0 ? '¡Hoy es el gran día!' : `Celebrado el ${B.fechaCorta(ev.fecha)}`;
@@ -442,8 +462,84 @@ $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) ir(b.d
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== vista && !$('vApp').hidden) ir(v); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('vApp').hidden && !document.querySelector('dialog[open]')) cargar(); });
 
+// ---------- Solicitudes de cupos ----------
+const pendientes = () => solicitudes.filter((x) => x.estado === 'pendiente');
+function avisarNuevas(lista) {
+  const ids = lista.filter((x) => x.estado === 'pendiente').map((x) => x.id);
+  if (solVistas) {
+    const nuevas = ids.filter((id) => !solVistas.has(id));
+    if (nuevas.length) {
+      const sol = lista.find((x) => x.id === nuevas[0]), inv = invs.find((x) => x.id === sol.invitado_id);
+      const txt = nuevas.length === 1 ? `${inv?.nombre || 'Un invitado'} solicita ${sol.cantidad} cupo(s) adicional(es)` : `${nuevas.length} nuevas solicitudes de cupos`;
+      toast(txt);
+      try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Boda · Solicitud de cupos', { body: txt, tag: 'cupos' }); } catch {}
+    }
+  }
+  solVistas = new Set(ids);
+}
+function pintarSolBadge() {
+  const n = pendientes().length;
+  $('solBadge').hidden = !n; $('solBadge').textContent = n;
+  document.title = (n ? `(${n}) ` : '') + 'Panel de la boda';
+  if (!$('dSol').open) return; pSolicitudes();
+}
+function textoRespuesta(sol, inv) {
+  const total = inv.acompanantes_max + 1, extra = sol.respuesta ? `\n${sol.respuesta}\n` : '';
+  if (sol.estado === 'aprobada') return `Hola ${inv.nombre} 💐\n\nRecibimos tu solicitud de ${sol.cantidad} ${sol.cantidad === 1 ? 'cupo adicional' : 'cupos adicionales'}. ${sol.aprobados === sol.cantidad ? (sol.aprobados === 1 ? 'Con gusto te lo autorizamos.' : `Con gusto te autorizamos los ${sol.aprobados}.`) : `Te autorizamos ${sol.aprobados} de los ${sol.cantidad} solicitados.`}\n${extra}\nTu invitación ahora es para ${total} personas. Puedes confirmar tu asistencia aquí:\n${B.enlaceInvitacion(inv.token)}\n\n${novios()}`;
+  return `Hola ${inv.nombre}\n\nGracias por tu solicitud de ${sol.cantidad} ${sol.cantidad === 1 ? 'cupo adicional' : 'cupos adicionales'}. Lamentablemente no nos es posible ampliar los cupos de tu invitación.\n${extra}\nTu invitación sigue siendo para ${total} ${total === 1 ? 'persona' : 'personas'}:\n${B.enlaceInvitacion(inv.token)}\n\n${novios()}`;
+}
+function pSolicitudes() {
+  const visibles = solicitudes.filter((x) => x.estado !== 'cancelada').slice(0, 60);
+  const notif = !('Notification' in window) ? 'Este navegador no permite avisos.' : Notification.permission === 'granted' ? 'Avisos activados mientras el panel esté abierto.' : 'Activa los avisos para enterarte mientras el panel está abierto.';
+  $('notifEstado').textContent = notif; $('bNotif').hidden = !('Notification' in window) || Notification.permission === 'granted';
+  $('solLista').innerHTML = visibles.length ? visibles.map((sol) => {
+    const inv = invs.find((x) => x.id === sol.invitado_id); if (!inv) return '';
+    const cab = `<div class="cab2"><b>${esc(inv.nombre)}</b><span class="chip ${sol.estado === 'pendiente' ? 'pendiente' : sol.estado === 'aprobada' ? 'confirmado' : 'rechazado'}">${sol.estado === 'pendiente' ? 'Pendiente' : sol.estado === 'aprobada' ? `Aprobada · +${sol.aprobados}` : 'Rechazada'}</span></div>
+      <div class="ph">Solicita <b>+${sol.cantidad}</b> · hoy tiene ${inv.acompanantes_max + 1} ${inv.acompanantes_max ? 'cupos' : 'cupo'} · ${esc(B.fechaHora(sol.creado_en))}${sol.motivo ? `<br><i>“${esc(sol.motivo)}”</i>` : ''}</div>`;
+    if (sol.estado === 'pendiente') return `<div class="solic pend" data-id="${esc(sol.id)}">${cab}
+      <div class="ctl"><div class="n"><label>Autorizar</label><input type="number" min="0" max="${sol.cantidad}" value="${sol.cantidad}" data-r="n"></div>
+      <div><label>Mensaje para el invitado (opcional)</label><input maxlength="300" data-r="m" placeholder="Ej. Con mucho gusto"></div></div>
+      <div class="ctl"><button type="button" class="btn" data-a="aprobar">Autorizar</button><button type="button" class="btn peligro" data-a="rechazar">No autorizar</button></div></div>`;
+    return `<div class="solic" data-id="${esc(sol.id)}">${cab}${sol.respuesta ? `<div class="ph">Respuesta: ${esc(sol.respuesta)}</div>` : ''}
+      <div class="ctl">${inv.telefono ? `<a class="btn wa peq" data-a="notificar" href="https://wa.me/${telWa(inv.telefono)}?text=${encodeURIComponent(textoRespuesta(sol, inv))}" target="_blank" rel="noopener">${sol.notificado_en ? 'Notificar de nuevo' : 'Notificar por WhatsApp'}</a>` : ''}
+      <button type="button" class="btn sec peq" data-a="copiarResp">Copiar mensaje</button><span class="ph">${sol.notificado_en ? 'Notificado ' + esc(B.fechaHora(sol.notificado_en)) : 'Sin notificar'}</span></div></div>`;
+  }).join('') : '<p class="vacio">Aún no hay solicitudes de cupos. Los invitados pueden pedirlas desde su invitación.</p>';
+}
+$('bSol').onclick = () => { pSolicitudes(); $('dSol').showModal(); };
+$('bNotif').onclick = async () => { try { await Notification.requestPermission(); } catch {} pSolicitudes(); };
+$('solLista').onclick = async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const card = b.closest('.solic'), sol = solicitudes.find((x) => x.id === card.dataset.id), inv = invs.find((x) => x.id === sol.invitado_id);
+  if (b.dataset.a === 'aprobar' || b.dataset.a === 'rechazar') {
+    const n = b.dataset.a === 'rechazar' ? 0 : parseInt(card.querySelector('[data-r=n]').value, 10);
+    if (isNaN(n) || n < 0 || n > sol.cantidad) return toast(`Puedes autorizar entre 0 y ${sol.cantidad} cupos.`, true);
+    b.disabled = true;
+    const { error } = await sb.rpc('resolver_solicitud', { p_id: sol.id, p_aprobados: n, p_respuesta: card.querySelector('[data-r=m]').value });
+    if (error) { b.disabled = false; return fallo(error); }
+    await cargar(); pSolicitudes();
+    toast(n ? `Autorizaste ${n} cupo(s). Ahora notifica al invitado.` : 'Solicitud no autorizada. Ahora notifica al invitado.');
+  }
+  if (b.dataset.a === 'copiarResp') copiar(textoRespuesta(sol, inv));
+  if (b.dataset.a === 'notificar' || b.dataset.a === 'copiarResp') {
+    const { data, error } = await sb.from('solicitudes_cupos').update({ notificado_en: new Date().toISOString() }).eq('id', sol.id).select().single();
+    if (!error) { solicitudes = solicitudes.map((x) => x.id === sol.id ? data : x); setTimeout(pSolicitudes, 400); }
+  }
+};
+setInterval(async () => {
+  if ($('vApp').hidden || document.visibilityState !== 'visible') return;
+  const { data, error } = await sb.from('solicitudes_cupos').select('*').order('creado_en', { ascending: false }).range(0, 999);
+  if (error) return;
+  const habia = new Set(pendientes().map((x) => x.id));
+  const hayNuevas = data.some((x) => x.estado === 'pendiente' && !habia.has(x.id));
+  if (hayNuevas) { const i = await sb.from('invitados').select('*').order('nombre').range(0, 4999); if (!i.error) invs = i.data; }
+  avisarNuevas(data); solicitudes = data; pintarSolBadge(); if (hayNuevas && vista === 'resumen') pResumen();
+}, 45000);
+
 // ---------- Resumen ----------
 function pResumen() {
+  const np = pendientes().length;
+  $('solBanner').innerHTML = np ? `<div class="aviso-sol"><b>Tienes ${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" id="bVerSol">Revisar</button></div>` : '';
+  if (np) $('bVerSol').onclick = () => $('bSol').click();
   const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
   const conf = invs.filter((i) => i.estado === 'confirmado'), rech = invs.filter((i) => i.estado === 'rechazado'), pend = invs.filter((i) => i.estado === 'pendiente');
   const invitadas = sum(invs, (i) => i.acompanantes_max + 1), pConf = sum(conf, (i) => i.asistentes), pRech = sum(rech, (i) => i.acompanantes_max + 1), pPend = sum(pend, (i) => i.acompanantes_max + 1);
@@ -486,7 +582,7 @@ function pInvitados() {
   const l = filtrados();
   $('cuentaLista').textContent = `${l.length} de ${invs.length} invitaciones · ${l.reduce((a, i) => a + i.acompanantes_max + 1, 0)} personas`;
   $('lista').innerHTML = l.length ? l.map((i) => `<article class="inv" data-id="${esc(i.id)}">
-    <div class="cab"><b>${esc(i.nombre)}</b><span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
+    <div class="cab"><b>${esc(i.nombre)}</b>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
     <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${i.telefono ? ' · ' + esc(i.telefono) : ''}${i.mesa_id ? ' · ' + esc(nombreMesa(i.mesa_id)) : ''}</div>
     <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
     ${i.nombres_asistentes.length ? `<div class="meta">${i.nombres_asistentes.map(esc).join(', ')}</div>` : ''}
@@ -782,7 +878,7 @@ const CAMPOS = [
   ['Ceremonia', [['lugar_nombre', 'Lugar', 'text', 120], ['lugar_direccion', 'Dirección', 'text', 200], ['lugar_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Recepción (opcional)', [['recepcion_nombre', 'Lugar', 'text', 120], ['recepcion_direccion', 'Dirección', 'text', 200], ['recepcion_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Vestimenta y regalos', [['vestimenta', 'Código de vestimenta', 'text', 80], ['vestimenta_detalle', 'Detalle (opcional)', 'text', 400], ['colores_reservados', 'Colores reservados (ej. blanco, verde y beige)', 'text', 200], ['regalos', 'Regalos / lluvia de sobres (opcional)', 'area', 600]]],
-  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number']]]
+  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number'], ['whatsapp_novios', 'WhatsApp de los novios para avisos (con 57, ej. 573184082667)', 'text', 15]]]
 ];
 function pEvento() {
   const primer = invs[0];
@@ -845,6 +941,8 @@ $('v-evento').addEventListener('submit', async (e) => {
   CAMPOS.forEach(([, cs]) => cs.forEach(([k, , t]) => { let v = $('e_' + k).value.trim();
     if (t === 'number') v = v ? parseInt(v, 10) : null; else if (t === 'date' && k !== 'fecha') v = v || null; cambios[k] = v; }));
   if (!cambios.novio || !cambios.novia || !cambios.fecha || !cambios.hora) return toast('Nombres, fecha y hora son obligatorios.', true);
+  cambios.whatsapp_novios = (cambios.whatsapp_novios || '').replace(/\D/g, '');
+  if (cambios.whatsapp_novios.length === 10 && cambios.whatsapp_novios[0] === '3') cambios.whatsapp_novios = '57' + cambios.whatsapp_novios;
   for (const k of ['lugar_mapa_url', 'recepcion_mapa_url']) if (cambios[k] && !/^https:\/\//.test(cambios[k])) return toast('Los enlaces de mapas deben empezar por https://', true);
   $('edGuardar').disabled = true;
   const { data, error } = await sb.from('evento').update(cambios).eq('id', 1).select().single();

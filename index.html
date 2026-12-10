@@ -205,12 +205,21 @@ button,input,textarea,select{font:inherit;color:inherit}
 .respondido .grande{font-size:44px;color:var(--vino);line-height:1.1}
 .enviar{width:100%;margin-top:8px;min-height:54px;font-size:17px}
 .enviar[disabled]{opacity:.6}
+.sol{margin-top:18px;text-align:center}
+.sol .link{background:none;border:0;color:var(--vino);text-decoration:underline;cursor:pointer;font-size:15px;min-height:44px;padding:8px}
+.sol-caja{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:18px;text-align:left}
+.sol-caja h3{font-size:24px;color:var(--vino);margin-bottom:6px;text-align:center}
+.sol-caja p{margin:6px 0;color:var(--suave)}
+.sol-caja .estado-sol{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;background:#fbf0d9;color:#9a6b12}
+.sol-caja .estado-sol.ok{background:#e3f3ea;color:var(--ok)}.sol-caja .estado-sol.no{background:#fde8ea;color:var(--no)}
+.btn.wa{background:#1f8f4e;border-color:#1f8f4e}
 </style>
 <div class="rsvp" id="rsvp">
   <section class="sec revela">
     <h2>¿Nos acompañas?</h2>
     <p id="rLimite" style="color:var(--suave)"></p>
     <div id="rVista"></div>
+    <div id="rSolicitud"></div>
   </section>
 </div>
 
@@ -236,8 +245,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=4"></script>
-<script src="common.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="common.js?v=5"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -334,7 +343,63 @@ function pintar() {
   const p = ev.fecha.split('-'); $('fFecha').textContent = `${p[2]} · ${p[1]} · ${p[0]}`;
   $('rLimite').textContent = ev.fecha_limite_respuesta ? `Por favor confirma antes del ${B.fechaCorta(ev.fecha_limite_respuesta)}.` : 'Tu respuesta nos ayuda a preparar cada detalle.';
   pintarRsvp();
+  pintarSolicitud();
   cuentaRegresiva();
+}
+
+let solAbierta = false, solCant = 1;
+function pintarSolicitud() {
+  const v = $('rSolicitud'), inv = datos.invitado, ev = datos.evento, s = datos.solicitud;
+  const maxExtra = Math.min(10, 20 - inv.acompanantes_max);
+  const waNovios = (txt) => ev.whatsapp_novios ? `https://wa.me/${ev.whatsapp_novios}?text=${encodeURIComponent(txt)}` : '';
+  let html = '';
+  if (s && s.estado === 'pendiente' && !solAbierta) {
+    const txt = `Hola, soy ${inv.nombre}. Acabo de solicitar ${s.cantidad} ${s.cantidad === 1 ? 'cupo adicional' : 'cupos adicionales'} para su matrimonio desde mi invitación.${s.motivo ? ' ' + s.motivo : ''}`;
+    html = `<div class="sol-caja"><h3>Solicitud de cupos</h3>
+      <p style="text-align:center"><span class="estado-sol">Pendiente de aprobación</span></p>
+      <p>Solicitaste <b>${s.cantidad}</b> ${s.cantidad === 1 ? 'cupo adicional' : 'cupos adicionales'}. Los novios revisarán tu solicitud y te avisarán.</p>
+      ${s.motivo ? `<p><i>“${B.esc(s.motivo)}”</i></p>` : ''}
+      <div class="btns">${waNovios(txt) ? `<a class="btn wa" href="${B.esc(waNovios(txt))}" target="_blank" rel="noopener">Avisar a los novios por WhatsApp</a>` : ''}
+        <button class="btn claro" type="button" id="solMod">Modificar</button><button class="btn claro" type="button" id="solCan">Cancelar solicitud</button></div>
+      <div class="aviso err" id="solErr" hidden role="alert"></div></div>`;
+  } else if (solAbierta) {
+    html = `<form class="sol-caja" id="solForm" novalidate><h3>¿Necesitas más cupos?</h3>
+      <p>Tu invitación es para ${inv.acompanantes_max + 1} ${inv.acompanantes_max ? 'personas' : 'persona'}. Indica cuántos cupos adicionales necesitas; los novios decidirán y te avisarán.</p>
+      <div class="contador"><button type="button" id="solMenos" aria-label="Menos">−</button><output id="solCant">${solCant}</output><button type="button" id="solMas" aria-label="Más">+</button></div>
+      <div class="campo"><label for="solMotivo">¿Para quién son? (opcional)</label><textarea id="solMotivo" rows="2" maxlength="300" placeholder="Ej. mis dos hijos, Ana y Luis">${B.esc(s && s.estado === 'pendiente' ? s.motivo : '')}</textarea></div>
+      <button class="btn enviar" id="solEnviar" type="submit">Enviar solicitud</button>
+      <div class="btns"><button class="btn claro" type="button" id="solCerrar">Cancelar</button></div>
+      <div class="aviso err" id="solErr" hidden role="alert"></div></form>`;
+  } else {
+    if (s && s.estado === 'aprobada') html += `<div class="sol-caja" style="margin-bottom:10px"><p style="text-align:center"><span class="estado-sol ok">Solicitud aprobada</span></p>
+      <p>Los novios autorizaron <b>${s.aprobados}</b> ${s.aprobados === 1 ? 'cupo adicional' : 'cupos adicionales'}${s.aprobados < s.cantidad ? ` de los ${s.cantidad} que solicitaste` : ''}. Ahora tu invitación es para <b>${inv.acompanantes_max + 1}</b> personas.</p>
+      ${s.respuesta ? `<p><i>“${B.esc(s.respuesta)}”</i></p>` : ''}</div>`;
+    if (s && s.estado === 'rechazada') html += `<div class="sol-caja" style="margin-bottom:10px"><p style="text-align:center"><span class="estado-sol no">Solicitud no aprobada</span></p>
+      <p>Los novios no pudieron ampliar los cupos de tu invitación.</p>${s.respuesta ? `<p><i>“${B.esc(s.respuesta)}”</i></p>` : ''}</div>`;
+    if (plazoAbierto() && maxExtra > 0) html += '<button class="link" type="button" id="solAbrir">¿Necesitas más cupos? Solicítalos aquí</button>';
+  }
+  v.innerHTML = html ? `<div class="sol">${html}</div>` : '';
+  const err = (e) => { const x = $('solErr'); if (x) { x.textContent = B.mensajeError(e); x.hidden = false; } };
+  if ($('solAbrir')) $('solAbrir').onclick = () => { solAbierta = true; solCant = 1; pintarSolicitud(); };
+  if ($('solMod')) $('solMod').onclick = () => { solAbierta = true; solCant = s.cantidad; pintarSolicitud(); };
+  if ($('solCerrar')) $('solCerrar').onclick = () => { solAbierta = false; pintarSolicitud(); };
+  if ($('solCan')) $('solCan').onclick = async () => {
+    const { data, error } = await B.sb.rpc('cancelar_solicitud', { p_token: token }); if (error) return err(error);
+    datos = data; pintarSolicitud();
+  };
+  if ($('solForm')) {
+    const upd = () => { $('solCant').textContent = solCant; $('solMenos').disabled = solCant <= 1; $('solMas').disabled = solCant >= maxExtra; };
+    upd();
+    $('solMenos').onclick = () => { if (solCant > 1) { solCant--; upd(); } };
+    $('solMas').onclick = () => { if (solCant < maxExtra) { solCant++; upd(); } };
+    $('solForm').onsubmit = async (e) => {
+      e.preventDefault(); const b = $('solEnviar'); b.disabled = true; b.textContent = 'Enviando…';
+      const { data, error } = await B.sb.rpc('solicitar_cupos', { p_token: token, p_cantidad: solCant, p_motivo: $('solMotivo').value });
+      b.disabled = false; b.textContent = 'Enviar solicitud';
+      if (error) return err(error);
+      datos = data; solAbierta = false; pintarSolicitud();
+    };
+  }
 }
 
 function plazoAbierto() {
@@ -406,7 +471,7 @@ function pintarRsvp() {
     });
     btn.disabled = false; btn.textContent = 'Enviar respuesta';
     if (error) { err.textContent = B.mensajeError(error); err.hidden = false; return; }
-    datos = data; editando = false; pintarRsvp();
+    datos = data; editando = false; pintarRsvp(); pintarSolicitud();
     if (eleccion) lluvia(40);
     $('rsvp').scrollIntoView({ block: 'start' });
   };

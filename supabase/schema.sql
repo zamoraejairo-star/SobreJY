@@ -365,3 +365,139 @@ create policy "galeria: invitados suben" on storage.objects for insert to anon, 
 -- insert into public.administradores (user_id, email)
 -- select id, email from auth.users where email in ('novio@correo.com', 'novia@correo.com')
 -- on conflict do nothing;
+
+-- =====================================================================
+--  Solicitudes de cupos adicionales
+-- =====================================================================
+alter table public.evento add column if not exists whatsapp_novios text not null default '573184082667'
+  check (whatsapp_novios = '' or whatsapp_novios ~ '^[0-9]{8,15}$');
+
+create table if not exists public.solicitudes_cupos (
+  id            uuid primary key default gen_random_uuid(),
+  invitado_id   uuid not null references public.invitados(id) on delete cascade,
+  cantidad      int  not null check (cantidad between 1 and 10),
+  motivo        text not null default '' check (length(motivo) <= 300),
+  estado        text not null default 'pendiente' check (estado in ('pendiente','aprobada','rechazada','cancelada')),
+  aprobados     int  not null default 0,
+  respuesta     text not null default '' check (length(respuesta) <= 300),
+  notificado_en timestamptz,
+  creado_en     timestamptz not null default now(),
+  resuelto_en   timestamptz,
+  constraint aprobados_validos check (aprobados between 0 and cantidad)
+);
+create unique index if not exists solicitud_pendiente_unica on public.solicitudes_cupos (invitado_id) where estado = 'pendiente';
+create index if not exists solicitudes_fecha_idx on public.solicitudes_cupos (creado_en desc);
+alter table public.solicitudes_cupos enable row level security;
+drop policy if exists admin_todo on public.solicitudes_cupos;
+create policy admin_todo on public.solicitudes_cupos for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+create or replace function public.evento_publico()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'novio', novio, 'novia', novia, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'),
+    'zona_horaria', zona_horaria, 'titulo', titulo, 'mensaje_principal', mensaje_principal,
+    'frase', frase, 'historia', historia,
+    'lugar_nombre', lugar_nombre, 'lugar_direccion', lugar_direccion, 'lugar_mapa_url', lugar_mapa_url,
+    'recepcion_nombre', recepcion_nombre, 'recepcion_direccion', recepcion_direccion, 'recepcion_mapa_url', recepcion_mapa_url,
+    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'colores_reservados', colores_reservados, 'regalos', regalos,
+    'portada_path', portada_path, 'tarjeta_path', tarjeta_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
+    'whatsapp_novios', whatsapp_novios,
+    'galeria_codigo', case when galeria_activa then galeria_codigo end
+  ) from evento where id = 1
+$$;
+
+create or replace function public.ver_invitacion(p_token text, p_registrar boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then return null; end if;
+  select * into v from invitados where token = p_token;
+  if not found then return null; end if;
+  if p_registrar then
+    update invitados set aperturas = aperturas + 1,
+           primera_apertura = coalesce(primera_apertura, now()), ultima_apertura = now()
+     where id = v.id;
+  end if;
+  return jsonb_build_object(
+    'evento', public.evento_publico(),
+    'invitado', jsonb_build_object(
+      'nombre', v.nombre, 'acompanantes_max', v.acompanantes_max,
+      'mensaje', v.mensaje_personalizado, 'estado', v.estado, 'asistentes', v.asistentes,
+      'nombres_asistentes', v.nombres_asistentes, 'mensaje_invitado', v.mensaje_invitado,
+      'restricciones', v.restricciones, 'respondido_en', v.respondido_en,
+      'mesa', case when v.estado = 'confirmado' then (select nombre from mesas where id = v.mesa_id) end
+    ),
+    'solicitud', (select jsonb_build_object('cantidad', s.cantidad, 'motivo', s.motivo, 'estado', s.estado, 'aprobados', s.aprobados,
+                    'respuesta', s.respuesta, 'creado_en', s.creado_en, 'resuelto_en', s.resuelto_en)
+                  from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
+                  order by s.creado_en desc limit 1));
+end $$;
+
+create or replace function public.validar_plazo()
+returns void language plpgsql stable security definer set search_path = public as $$
+declare e evento; v_hoy date;
+begin
+  select * into e from evento where id = 1;
+  v_hoy := (now() at time zone e.zona_horaria)::date;
+  if v_hoy > e.fecha then raise exception 'EVENTO_PASADO'; end if;
+  if e.fecha_limite_respuesta is not null and v_hoy > e.fecha_limite_respuesta then raise exception 'PLAZO_VENCIDO'; end if;
+end $$;
+
+create or replace function public.solicitar_cupos(p_token text, p_cantidad int, p_motivo text default '')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados; v_pend uuid;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then raise exception 'INVITACION_NO_VALIDA'; end if;
+  select * into v from invitados where token = p_token for update;
+  if not found then raise exception 'INVITACION_NO_VALIDA'; end if;
+  perform public.validar_plazo();
+  if p_cantidad is null or p_cantidad < 1 or p_cantidad > 10 or v.acompanantes_max + p_cantidad > 20 then
+    raise exception 'CANTIDAD_NO_VALIDA';
+  end if;
+  if (select count(*) from solicitudes_cupos where invitado_id = v.id and creado_en > now() - interval '1 day') >= 5 then
+    raise exception 'DEMASIADAS_SOLICITUDES';
+  end if;
+  select id into v_pend from solicitudes_cupos where invitado_id = v.id and estado = 'pendiente';
+  if v_pend is not null then
+    update solicitudes_cupos set cantidad = p_cantidad, motivo = left(coalesce(trim(p_motivo), ''), 300), creado_en = now() where id = v_pend;
+  else
+    insert into solicitudes_cupos (invitado_id, cantidad, motivo) values (v.id, p_cantidad, left(coalesce(trim(p_motivo), ''), 300));
+  end if;
+  return public.ver_invitacion(p_token, false);
+end $$;
+
+create or replace function public.cancelar_solicitud(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then raise exception 'INVITACION_NO_VALIDA'; end if;
+  select id into v_id from invitados where token = p_token;
+  if v_id is null then raise exception 'INVITACION_NO_VALIDA'; end if;
+  update solicitudes_cupos set estado = 'cancelada', resuelto_en = now() where invitado_id = v_id and estado = 'pendiente';
+  return public.ver_invitacion(p_token, false);
+end $$;
+
+create or replace function public.resolver_solicitud(p_id uuid, p_aprobados int, p_respuesta text default '')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s solicitudes_cupos;
+begin
+  if not public.es_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  select * into s from solicitudes_cupos where id = p_id for update;
+  if not found then raise exception 'SOLICITUD_NO_ENCONTRADA'; end if;
+  if s.estado <> 'pendiente' then raise exception 'SOLICITUD_YA_RESUELTA'; end if;
+  if p_aprobados is null or p_aprobados < 0 or p_aprobados > s.cantidad then raise exception 'CANTIDAD_NO_VALIDA'; end if;
+  if p_aprobados > 0 then
+    update invitados set acompanantes_max = least(20, acompanantes_max + p_aprobados) where id = s.invitado_id;
+  end if;
+  update solicitudes_cupos set estado = case when p_aprobados > 0 then 'aprobada' else 'rechazada' end,
+         aprobados = p_aprobados, respuesta = left(coalesce(trim(p_respuesta), ''), 300), resuelto_en = now()
+   where id = p_id returning * into s;
+  return to_jsonb(s);
+end $$;
+
+revoke execute on function public.evento_publico() from public, anon, authenticated;
+revoke execute on function public.validar_plazo() from public, anon, authenticated;
+revoke execute on function public.resolver_solicitud(uuid, int, text) from public, anon;
+grant execute on function public.resolver_solicitud(uuid, int, text) to authenticated;
+grant execute on function public.solicitar_cupos(text, int, text) to anon, authenticated;
+grant execute on function public.cancelar_solicitud(text) to anon, authenticated;
