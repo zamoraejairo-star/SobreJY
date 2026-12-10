@@ -252,8 +252,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=12"></script>
-<script src="common.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="common.js?v=13"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -356,7 +356,7 @@ let solAbierta = false, solCant = 1;
 function pintarSolicitud() {
   const v = $('rSolicitud'), inv = datos.invitado, ev = datos.evento, s = datos.solicitud;
   const maxExtra = Math.min(10, 20 - inv.acompanantes_max);
-  const waNovios = (txt) => ev.whatsapp_novios ? `https://wa.me/${ev.whatsapp_novios}?text=${encodeURIComponent(txt)}` : '';
+  const waNovios = (txt) => ev.whatsapp_novios ? `https://api.whatsapp.com/send?phone=${ev.whatsapp_novios}&text=${encodeURIComponent(txt)}` : '';
   let html = '';
   if (s && s.estado === 'pendiente' && !solAbierta) {
     const txt = `Hola, soy ${inv.nombre}. Acabo de solicitar ${s.cantidad} ${s.cantidad === 1 ? 'cupo adicional' : 'cupos adicionales'} para su matrimonio desde mi invitación.${s.motivo ? ' ' + s.motivo : ''}`;

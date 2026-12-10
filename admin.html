@@ -393,8 +393,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=12"></script>
-<script src="common.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="common.js?v=13"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -528,7 +528,7 @@ function pSolicitudes() {
       <div><label>Mensaje para el invitado (opcional)</label><input maxlength="300" data-r="m" placeholder="Ej. Con mucho gusto"></div></div>
       <div class="ctl"><button type="button" class="btn" data-a="aprobar">Autorizar</button><button type="button" class="btn peligro" data-a="rechazar">No autorizar</button></div></div>`;
     return `<div class="solic" data-id="${esc(sol.id)}">${cab}${sol.respuesta ? `<div class="ph">Respuesta: ${esc(sol.respuesta)}</div>` : ''}
-      <div class="ctl">${inv.telefono ? `<a class="btn wa peq" data-a="notificar" href="https://wa.me/${telWa(inv.telefono)}?text=${encodeURIComponent(textoRespuesta(sol, inv))}" target="_blank" rel="noopener">${sol.notificado_en ? 'Notificar de nuevo' : 'Notificar por WhatsApp'}</a>` : ''}
+      <div class="ctl">${inv.telefono ? `<a class="btn wa peq" data-a="notificar" href="https://api.whatsapp.com/send?phone=${telWa(inv.telefono)}&text=${encodeURIComponent(textoRespuesta(sol, inv))}" target="_blank" rel="noopener">${sol.notificado_en ? 'Notificar de nuevo' : 'Notificar por WhatsApp'}</a>` : ''}
       <button type="button" class="btn sec peq" data-a="copiarResp">Copiar mensaje</button><span class="ph">${sol.notificado_en ? 'Notificado ' + esc(B.fechaHora(sol.notificado_en)) : 'Sin notificar'}</span></div></div>`;
   }).join('') : '<p class="vacio">Aún no hay solicitudes de cupos. Los invitados pueden pedirlas desde su invitación.</p>';
 }
@@ -783,7 +783,7 @@ function pFicha() {
     <h4>Acompañantes</h4>
     ${nPers > 1 ? sug.slice(1).map((n, j) => { const k = j + 1, t = tels[k] || '', fue = av[k]; return `<div class="persona-f" data-k="${k}">
       <div class="n"><b style="font-weight:500">${esc(n || 'Acompañante ' + k)}</b><br><span class="ph">${t ? esc(t) + (fue ? ' · avisado ' + esc(B.fechaHora(fue)) : ' · sin avisar') : 'Sin WhatsApp'}</span></div>
-      ${t ? `<a class="btn wa peq" data-f="ac" href="https://wa.me/${telWa(t)}?text=${encodeURIComponent(textoAcomp(i, k))}" target="_blank" rel="noopener">${fue ? 'Avisar de nuevo' : 'Avisar'}</a><button type="button" class="btn sec peq" data-f="copiarAc">Copiar</button>`
+      ${t ? `<a class="btn wa peq" data-f="ac" href="https://api.whatsapp.com/send?phone=${telWa(t)}&text=${encodeURIComponent(textoAcomp(i, k))}" target="_blank" rel="noopener">${fue ? 'Avisar de nuevo' : 'Avisar'}</a><button type="button" class="btn sec peq" data-f="copiarAc">Copiar</button>`
           : `<input type="tel" maxlength="20" placeholder="WhatsApp" style="width:150px;padding:8px 10px" aria-label="WhatsApp de ${esc(n || 'acompañante')}"><button type="button" class="btn sec peq" data-f="telAc">Guardar</button>`}</div>`; }).join('')
       : `<p class="ph" style="margin:0">No hay acompañantes prediligenciados. Agrégalos con <b>Editar → Personas invitadas</b>.</p>`}
     ${nPers > 1 ? `<details><summary class="ph" style="cursor:pointer">Ver mensaje para acompañantes</summary><pre>${esc(textoAcomp(i, 1))}</pre></details>` : ''}
@@ -797,7 +797,7 @@ function pFicha() {
   </div>
 
   <div class="ficha-sec"><h4>Historial</h4>${historial.length ? historial.map(([t, f]) => `<div class="linea-t">${esc(B.fechaHora(f))} · ${esc(t)}</div>`).join('') : '<p class="ph" style="margin:0">Sin movimientos.</p>'}</div>`;
-  const libre = () => { const l = $('fLibre'), a = $('fCuerpo').querySelector('[data-f=libre]'); if (!a) return; const t = l.value.trim() + ($('fLibreEnl').checked ? `\n\n${B.enlaceInvitacion(i.token)}` : ''); a.href = `https://wa.me/${telWa(i.telefono)}?text=${encodeURIComponent(t)}`; };
+  const libre = () => { const l = $('fLibre'), a = $('fCuerpo').querySelector('[data-f=libre]'); if (!a) return; const t = l.value.trim() + ($('fLibreEnl').checked ? `\n\n${B.enlaceInvitacion(i.token)}` : ''); a.href = `https://api.whatsapp.com/send?phone=${telWa(i.telefono)}&text=${encodeURIComponent(t)}`; };
   $('fLibre').oninput = libre; $('fLibreEnl').onchange = libre; libre();
 }
 $('fCuerpo').addEventListener('click', async (e) => {
@@ -920,7 +920,7 @@ function textoMensaje(i, rec) {
   const pl = !rec ? ev.plantilla_invitacion : (i.aperturas > 0 && ev.plantilla_recordatorio_abierta ? ev.plantilla_recordatorio_abierta : ev.plantilla_recordatorio);
   return pl.replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m).replace(/\n{3,}/g, '\n\n').trim();
 }
-const urlWa = (i, rec) => `https://wa.me/${telWa(i.telefono)}?text=${encodeURIComponent(textoMensaje(i, rec))}`;
+const urlWa = (i, rec) => `https://api.whatsapp.com/send?phone=${telWa(i.telefono)}&text=${encodeURIComponent(textoMensaje(i, rec))}`;
 async function marcarEnvio(i, rec) {
   const ahora = new Date().toISOString();
   const cambios = rec ? { recordatorios: i.recordatorios + 1, ultimo_recordatorio: ahora } : { enviado_en: i.enviado_en || ahora };
@@ -952,7 +952,7 @@ function pEnvios() {
     $('listaEnvios').innerHTML = `<p class="ph" style="margin-top:0">Avisa a los acompañantes que tienen WhatsApp registrado. El enlace lo maneja el titular de cada invitación. ${acs.length - lista.length ? `Ya avisados: ${acs.length - lista.length}.` : ''}</p>` + (acs.length ? acs.sort((a, b) => !!a.avisado - !!b.avisado).map((a) => `<div class="envio" data-id="${esc(a.i.id)}" data-k="${a.k}">
       <div class="cab"><b>${esc(a.nombre)}</b><span class="chip">${a.avisado ? 'Avisado' : 'Sin avisar'}</span><span class="chip ${a.i.estado}">${ESTADO[a.i.estado]}</span></div>
       <div class="ph">${esc(a.tel)} · acompañante de ${esc((a.i.nombres_sugeridos || [])[0] || a.i.nombre)} (${esc(a.i.nombre)})${a.avisado ? ' · avisado ' + esc(B.fechaHora(a.avisado)) : ''}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn wa peq" data-a="waAc" href="https://wa.me/${telWa(a.tel)}?text=${encodeURIComponent(textoAcomp(a.i, a.k))}" target="_blank" rel="noopener">${a.avisado ? 'Avisar de nuevo' : 'Avisar por WhatsApp'}</a><button class="btn sec peq" data-a="copiarAc">Copiar mensaje</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn wa peq" data-a="waAc" href="https://api.whatsapp.com/send?phone=${telWa(a.tel)}&text=${encodeURIComponent(textoAcomp(a.i, a.k))}" target="_blank" rel="noopener">${a.avisado ? 'Avisar de nuevo' : 'Avisar por WhatsApp'}</a><button class="btn sec peq" data-a="copiarAc">Copiar mensaje</button></div>
       <details><summary>Ver mensaje</summary><pre>${esc(textoAcomp(a.i, a.k))}</pre></details></div>`).join('')
       : '<p class="vacio">Ningún acompañante tiene WhatsApp registrado. Agrégalo al editar una invitación, en "Personas invitadas".</p>');
     return;
