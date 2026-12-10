@@ -334,7 +334,7 @@ revoke execute on function public.regenerar_codigo_galeria() from public, anon;
 grant execute on function public.regenerar_token(uuid) to authenticated;
 grant execute on function public.regenerar_codigo_galeria() to authenticated;
 grant execute on function public.ver_invitacion(text, boolean) to anon, authenticated;
-grant execute on function public.responder_invitacion(text, boolean, int, jsonb, text, text) to anon, authenticated;
+-- (permiso de responder_invitacion: ver sección de tipos de asistente)
 grant execute on function public.ver_galeria(text) to anon, authenticated;
 grant execute on function public.registrar_foto(text, text, text, text) to anon, authenticated;
 grant execute on function public.galeria_codigo_valido(text) to anon, authenticated;
@@ -503,3 +503,123 @@ revoke execute on function public.resolver_solicitud(uuid, int, text) from publi
 grant execute on function public.resolver_solicitud(uuid, int, text) to authenticated;
 grant execute on function public.solicitar_cupos(text, int, text) to anon, authenticated;
 grant execute on function public.cancelar_solicitud(text) to anon, authenticated;
+
+-- =====================================================================
+--  Tipo de cada asistente: adulto, niño (3-17) o bebé (0-2)
+-- =====================================================================
+alter table public.invitados add column if not exists tipos_asistentes jsonb not null default '[]'::jsonb;
+alter table public.invitados drop constraint if exists tipos_validos;
+alter table public.invitados add constraint tipos_validos check (
+  jsonb_typeof(tipos_asistentes) = 'array'
+  and (estado = 'confirmado' or jsonb_array_length(tipos_asistentes) = 0)
+  and (estado <> 'confirmado' or jsonb_array_length(tipos_asistentes) in (0, asistentes))
+  and not jsonb_path_exists(tipos_asistentes, '$[*] ? (@ != "adulto" && @ != "nino" && @ != "bebe")')
+);
+
+create or replace function public.validar_invitado()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_cap int; v_usados int; v_mesa_cap int; v_mesa_usados int;
+begin
+  new.nombre := trim(new.nombre);
+  new.actualizado_en := now();
+  if new.estado <> 'confirmado' then
+    new.asistentes := 0;
+    new.tipos_asistentes := '[]'::jsonb;
+    if new.estado = 'pendiente' then new.nombres_asistentes := '[]'::jsonb; end if;
+  end if;
+
+  if new.estado = 'confirmado' and (tg_op = 'INSERT' or old.estado <> 'confirmado' or new.asistentes > old.asistentes) then
+    select capacidad_total into v_cap from evento where id = 1 for update;
+    if v_cap is not null then
+      select coalesce(sum(asistentes), 0) into v_usados
+        from invitados where estado = 'confirmado' and id <> new.id;
+      if v_usados + new.asistentes > v_cap then
+        raise exception 'SIN_CUPOS_EVENTO' using hint = (v_cap - v_usados)::text;
+      end if;
+    end if;
+  end if;
+
+  if new.mesa_id is not null and public.es_admin()
+     and (tg_op = 'INSERT' or new.mesa_id is distinct from old.mesa_id or new.acompanantes_max > old.acompanantes_max) then
+    select capacidad into v_mesa_cap from mesas where id = new.mesa_id;
+    select coalesce(sum(public.puestos(estado, asistentes, acompanantes_max)), 0) into v_mesa_usados
+      from invitados where mesa_id = new.mesa_id and id <> new.id;
+    if v_mesa_usados + public.puestos(new.estado, new.asistentes, new.acompanantes_max) > v_mesa_cap then
+      raise exception 'MESA_LLENA' using hint = greatest(v_mesa_cap - v_mesa_usados, 0)::text;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.validar_invitado() from public, anon, authenticated;
+
+create or replace function public.ver_invitacion(p_token text, p_registrar boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then return null; end if;
+  select * into v from invitados where token = p_token;
+  if not found then return null; end if;
+  if p_registrar then
+    update invitados set aperturas = aperturas + 1,
+           primera_apertura = coalesce(primera_apertura, now()), ultima_apertura = now()
+     where id = v.id;
+  end if;
+  return jsonb_build_object(
+    'evento', public.evento_publico(),
+    'invitado', jsonb_build_object(
+      'nombre', v.nombre, 'acompanantes_max', v.acompanantes_max,
+      'mensaje', v.mensaje_personalizado, 'estado', v.estado, 'asistentes', v.asistentes,
+      'nombres_asistentes', v.nombres_asistentes, 'tipos_asistentes', v.tipos_asistentes,
+      'mensaje_invitado', v.mensaje_invitado,
+      'restricciones', v.restricciones, 'respondido_en', v.respondido_en,
+      'mesa', case when v.estado = 'confirmado' then (select nombre from mesas where id = v.mesa_id) end
+    ),
+    'solicitud', (select jsonb_build_object('cantidad', s.cantidad, 'motivo', s.motivo, 'estado', s.estado, 'aprobados', s.aprobados,
+                    'respuesta', s.respuesta, 'creado_en', s.creado_en, 'resuelto_en', s.resuelto_en)
+                  from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
+                  order by s.creado_en desc limit 1));
+end $$;
+
+drop function if exists public.responder_invitacion(text, boolean, int, jsonb, text, text);
+create or replace function public.responder_invitacion(
+  p_token text, p_asiste boolean, p_asistentes int default 0,
+  p_nombres jsonb default '[]'::jsonb, p_mensaje text default '', p_restricciones text default '',
+  p_tipos jsonb default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados; v_nombres jsonb;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then raise exception 'INVITACION_NO_VALIDA'; end if;
+  select * into v from invitados where token = p_token for update;
+  if not found then raise exception 'INVITACION_NO_VALIDA'; end if;
+  perform public.validar_plazo();
+  if p_asiste is null then raise exception 'RESPUESTA_INCOMPLETA'; end if;
+
+  if p_asiste then
+    if p_asistentes is null or p_asistentes < 1 or p_asistentes > v.acompanantes_max + 1 then
+      raise exception 'CUPOS_EXCEDIDOS' using hint = (v.acompanantes_max + 1)::text;
+    end if;
+    if p_tipos is null or jsonb_typeof(p_tipos) <> 'array' or jsonb_array_length(p_tipos) <> p_asistentes
+       or jsonb_path_exists(p_tipos, '$[*] ? (@ != "adulto" && @ != "nino" && @ != "bebe")') then
+      raise exception 'FALTAN_EDADES';
+    end if;
+    if p_nombres is null or jsonb_typeof(p_nombres) <> 'array' then p_nombres := '[]'::jsonb; end if;
+    select coalesce(jsonb_agg(left(trim(x), 80) order by n), '[]'::jsonb) into v_nombres
+      from (select x, n from jsonb_array_elements_text(p_nombres) with ordinality t(x, n) order by n limit p_asistentes) s;
+  else
+    p_asistentes := 0; v_nombres := '[]'::jsonb; p_tipos := '[]'::jsonb;
+  end if;
+
+  update invitados set
+    estado = case when p_asiste then 'confirmado' else 'rechazado' end,
+    asistentes = p_asistentes,
+    nombres_asistentes = v_nombres,
+    tipos_asistentes = p_tipos,
+    mensaje_invitado = left(coalesce(trim(p_mensaje), ''), 600),
+    restricciones = left(coalesce(trim(p_restricciones), ''), 300),
+    respondido_en = now(), respuesta_origen = 'invitado'
+  where id = v.id;
+
+  return public.ver_invitacion(p_token, false);
+end $$;
+grant execute on function public.responder_invitacion(text, boolean, int, jsonb, text, text, jsonb) to anon, authenticated;

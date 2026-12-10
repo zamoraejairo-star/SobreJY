@@ -53,6 +53,8 @@
     GALERIA_CERRADA: 'La galería no está disponible en este momento.',
     ARCHIVO_NO_VALIDO: 'El archivo no es una imagen válida.',
     DEMASIADAS_FOTOS: 'Se están subiendo muchas fotos a la vez. Intenta de nuevo en un minuto.',
+    FALTAN_EDADES: 'Indica si cada persona es adulto, niño o bebé.',
+    tipos_validos: 'Revisa el tipo (adulto, niño o bebé) de cada asistente.',
     CANTIDAD_NO_VALIDA: 'La cantidad de cupos no es válida.',
     DEMASIADAS_SOLICITUDES: 'Ya enviaste varias solicitudes hoy. Escríbele directamente a los novios.',
     SOLICITUD_YA_RESUELTA: 'Esta solicitud ya fue respondida.',

@@ -201,6 +201,16 @@ button,input,textarea,select{font:inherit;color:inherit}
 .respondido .grande{font-size:44px;color:var(--vino);line-height:1.1}
 .enviar{width:100%;margin-top:8px;min-height:54px;font-size:17px}
 .enviar[disabled]{opacity:.6}
+.nota-tipos{font-size:14px;color:var(--suave);margin:6px 0 0;text-align:left}
+.persona{border:1px solid var(--linea);background:#fff;border-radius:16px;padding:4px 12px 12px;margin:10px 0}
+.persona .campo{margin:10px 0 8px}
+.tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tipos label{position:relative;cursor:pointer;margin:0}
+.tipos input{position:absolute;opacity:0;width:1px;height:1px}
+.tipos span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:6px 4px;border:1.5px solid var(--linea);border-radius:12px;font-size:13.5px;line-height:1.2;background:var(--rubor2)}
+.tipos input:checked+span{border-color:var(--vino);background:var(--vino);color:#fff}
+.tipos input:focus-visible+span{outline:3px solid var(--oro2);outline-offset:2px}
+.tipo-tag{font-size:13px;padding:1px 7px;border-radius:999px;background:var(--rubor2);color:var(--vino)}
 .sol{margin-top:18px;text-align:center}
 .sol .link{background:none;border:0;color:var(--vino);text-decoration:underline;cursor:pointer;font-size:15px;min-height:44px;padding:8px}
 .sol-caja{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:18px;text-align:left}
@@ -241,8 +251,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -407,7 +417,7 @@ function pintarRsvp() {
     v.innerHTML = `<div class="respondido">
       <div class="grande script">${si ? '¡Gracias!' : 'Te extrañaremos'}</div>
       <p>${si ? `Confirmaste la asistencia de <b>${inv.asistentes}</b> ${inv.asistentes === 1 ? 'persona' : 'personas'}.` : 'Registramos que no podrás acompañarnos.'}</p>
-      ${si && inv.nombres_asistentes.length ? `<p style="color:var(--suave)">${inv.nombres_asistentes.map(B.esc).join(' · ')}</p>` : ''}
+      ${si ? `<p style="color:var(--suave)">${Array.from({ length: inv.asistentes }, (_, k) => { const n = (inv.nombres_asistentes || [])[k] || (k === 0 ? 'Tú' : `Acompañante ${k}`), t = (inv.tipos_asistentes || [])[k]; return B.esc(n) + (t && t !== 'adulto' ? ` <span class="tipo-tag">${TIPO[t]}</span>` : ''); }).join(' · ')}</p>${(inv.tipos_asistentes || []).length ? `<p style="font-size:15px">${resumenTipos(inv.tipos_asistentes)}</p>` : ''}` : ''}
       ${si && inv.mesa ? `<p>Tu mesa: <b>${B.esc(inv.mesa)}</b></p>` : ''}
       ${inv.respondido_en ? `<p style="font-size:14px;color:var(--suave)">Respuesta registrada el ${B.esc(B.fechaHora(inv.respondido_en))}</p>` : ''}
       ${plazoAbierto() ? '<button class="btn claro" id="cambiar" type="button">Cambiar mi respuesta</button>' : ''}</div>`;
@@ -433,11 +443,18 @@ function pintarRsvp() {
     </div>
     <div id="formErr" class="aviso err" hidden role="alert"></div>
   </form>`;
+  const tiposPrev = inv.tipos_asistentes || [];
   const pintarNombres = () => {
-    const prev = [...document.querySelectorAll('#nombres input')].map((i) => i.value);
-    const lista = prev.length ? prev : nombres;
-    $('nombres').innerHTML = Array.from({ length: cantidad }, (_, i) =>
-      `<div class="campo"><label for="n${i}">${i === 0 ? 'Nombre de quien confirma' : `Acompañante ${i}`}</label><input id="n${i}" maxlength="80" autocomplete="${i === 0 ? 'name' : 'off'}" value="${B.esc(lista[i] || '')}"></div>`).join('');
+    const filas = [...document.querySelectorAll('#nombres .persona')];
+    const prev = filas.map((f) => f.querySelector('input[type=text]').value);
+    const prevT = filas.map((f) => f.querySelector('input[type=radio]:checked')?.value || '');
+    const lista = filas.length ? prev : nombres, tl = filas.length ? prevT : tiposPrev;
+    $('nombres').innerHTML = `<p class="nota-tipos">Indica si cada persona es adulto, niño o bebé.</p>` + Array.from({ length: cantidad }, (_, i) => {
+      const t = tl[i] || (i === 0 ? 'adulto' : '');
+      return `<div class="persona"><div class="campo"><label for="n${i}">${i === 0 ? 'Nombre de quien confirma' : `Acompañante ${i}`}</label><input type="text" id="n${i}" maxlength="80" autocomplete="${i === 0 ? 'name' : 'off'}" value="${B.esc(lista[i] || '')}"></div>
+        <div class="tipos" role="radiogroup" aria-label="Edad de ${i === 0 ? 'quien confirma' : `acompañante ${i}`}">${[['adulto', 'Adulto'], ['nino', 'Niño · 3 a 17'], ['bebe', 'Bebé · 0 a 2']].map(([v, l]) =>
+          `<label><input type="radio" name="t${i}" value="${v}" ${t === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`;
+    }).join('');
     if ($('menos')) { $('menos').disabled = cantidad <= 1; $('mas').disabled = cantidad >= max; $('cant').textContent = cantidad; }
   };
   pintarNombres();
@@ -454,12 +471,15 @@ function pintarRsvp() {
     e.preventDefault();
     const err = $('formErr'); err.hidden = true;
     if (eleccion === null) { err.textContent = 'Elige si asistirás o no.'; err.hidden = false; return; }
-    const lista = [...document.querySelectorAll('#nombres input')].map((i) => i.value.trim());
+    const lista = [...document.querySelectorAll('#nombres input[type=text]')].map((i) => i.value.trim());
     if (eleccion && !lista[0]) { err.textContent = 'Escribe el nombre de quien confirma.'; err.hidden = false; $('n0').focus(); return; }
+    const tipos = [...document.querySelectorAll('#nombres .persona')].map((f) => f.querySelector('input[type=radio]:checked')?.value || '');
+    const falta = tipos.findIndex((t) => !t);
+    if (eleccion && falta >= 0) { err.textContent = `Indica si ${falta === 0 ? 'quien confirma' : `el acompañante ${falta}`} es adulto, niño o bebé.`; err.hidden = false; document.querySelectorAll('#nombres .persona')[falta].scrollIntoView({ block: 'center' }); return; }
     const btn = $('enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
     const { data, error } = await B.sb.rpc('responder_invitacion', {
       p_token: token, p_asiste: eleccion, p_asistentes: eleccion ? cantidad : 0,
-      p_nombres: eleccion ? lista.filter(Boolean) : [], p_mensaje: $('msg').value, p_restricciones: eleccion ? $('restr').value : ''
+      p_nombres: eleccion ? lista : [], p_mensaje: $('msg').value, p_restricciones: eleccion ? $('restr').value : '', p_tipos: eleccion ? tipos : []
     });
     btn.disabled = false; btn.textContent = 'Enviar respuesta';
     if (error) { err.textContent = B.mensajeError(error); err.hidden = false; return; }
@@ -469,6 +489,11 @@ function pintarRsvp() {
   };
 }
 
+const TIPO = { adulto: 'adulto', nino: 'niño', bebe: 'bebé' };
+function resumenTipos(ts) {
+  const c = { adulto: 0, nino: 0, bebe: 0 }; ts.forEach((t) => c[t]++);
+  return [[c.adulto, 'adulto', 'adultos'], [c.nino, 'niño', 'niños'], [c.bebe, 'bebé', 'bebés']].filter(([n]) => n).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ');
+}
 let tCuenta;
 function cuentaRegresiva() {
   const meta = B.instanteEvento(datos.evento).getTime();

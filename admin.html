@@ -306,7 +306,7 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
     <div class="ancho"><label for="iNotas">Notas internas (solo las ven los novios)</label><textarea id="iNotas" rows="2" maxlength="1000"></textarea></div>
     <div><label for="iEstado">Estado de asistencia</label><select id="iEstado"><option value="pendiente">Pendiente</option><option value="confirmado">Confirmado</option><option value="rechazado">No asistirá</option></select></div>
     <div id="iAsisBox"><label for="iAsis">Personas que asistirán</label><input id="iAsis" type="number" min="1" value="1"></div>
-    <div class="ancho" id="iNomBox"><label for="iNombres">Nombres de quienes asisten (uno por línea)</label><textarea id="iNombres" rows="3"></textarea></div>
+    <div class="ancho" id="iNomBox"><label>Quiénes asisten</label><div id="iPersonas" style="display:grid;gap:8px"></div></div>
     <div class="ancho" id="iEnlaceBox"><label>Enlace personal</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="iEnlace" readonly style="flex:1 1 220px"><button type="button" class="btn sec peq" id="iRegenerar">Generar enlace nuevo</button></div></div>
     <div class="ancho msg err" id="iErr" role="alert"></div>
   </div>
@@ -372,8 +372,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -394,6 +394,10 @@ const ESTADO = { pendiente: 'Pendiente', confirmado: 'Confirmado', rechazado: 'N
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const telWa = (t) => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10 && d[0] === '3') d = '57' + d; return d; };
 const limpiarTel = (t) => { const s = String(t ?? '').trim(); if (!s) return null; const c = s.replace(/[^\d+ ()-]/g, ''); return c || null; };
+const TIPO = { adulto: 'Adulto', nino: 'Niño', bebe: 'Bebé' };
+const contarTipos = (lista) => { const c = { adulto: 0, nino: 0, bebe: 0, sin: 0 }; lista.forEach((i) => { if (i.estado !== 'confirmado') return; const t = i.tipos_asistentes || []; for (let k = 0; k < i.asistentes; k++) c[t[k] || 'sin']++; }); return c; };
+const textoTipos = (c) => [[c.adulto, 'adulto', 'adultos'], [c.nino, 'niño', 'niños'], [c.bebe, 'bebé', 'bebés'], [c.sin, 'sin dato', 'sin dato']].filter(([n]) => n).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(' · ');
+const personas = (i) => Array.from({ length: i.asistentes }, (_, k) => ({ nombre: (i.nombres_asistentes || [])[k] || '', tipo: (i.tipos_asistentes || [])[k] || '' }));
 const nombreMesa = (id) => mesas.find((m) => m.id === id)?.nombre || '';
 
 // ---------- autenticación ----------
@@ -548,7 +552,7 @@ function pResumen() {
   const kp = (cls, n, l, s) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
   $('kpis').innerHTML = [
     kp('', invitadas, 'Personas invitadas', `${invs.length} invitaciones`),
-    kp('ok', pConf, 'Confirmados', `${conf.length} invitaciones`),
+    kp('ok', pConf, 'Confirmados', pConf ? textoTipos(contarTipos(conf)) : `${conf.length} invitaciones`),
     kp('no', pRech, 'No asistirán', `${rech.length} invitaciones`),
     kp('pen', pPend, 'Pendientes', `${pend.length} invitaciones`),
     cap ? kp('oro', cap - pConf, 'Cupos disponibles', `de ${cap} · ${Math.max(0, cap - pConf - pPend)} si todos los pendientes asisten`)
@@ -586,7 +590,7 @@ function pInvitados() {
     <div class="cab"><b>${esc(i.nombre)}</b>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
     <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${i.telefono ? ' · ' + esc(i.telefono) : ''}${i.mesa_id ? ' · ' + esc(nombreMesa(i.mesa_id)) : ''}</div>
     <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
-    ${i.nombres_asistentes.length ? `<div class="meta">${i.nombres_asistentes.map(esc).join(', ')}</div>` : ''}
+    ${i.estado === 'confirmado' ? `<div class="meta">${personas(i).map((p, k) => esc(p.nombre || (k === 0 ? 'Titular' : 'Acompañante ' + k)) + (p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : '')).join(', ')}</div>` : ''}
     <div class="acc">
       ${i.telefono ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
       <button class="btn sec peq" data-a="copiar">Copiar enlace</button>
@@ -618,12 +622,19 @@ function abrirInv(i) {
   $('iNombre').value = i?.nombre || ''; $('iTel').value = i?.telefono || ''; $('iCat').value = i?.categoria || 'General';
   $('iAcomp').value = i?.acompanantes_max ?? 0; $('iMesa').value = i?.mesa_id || ''; $('iMsg').value = i?.mensaje_personalizado || '';
   $('iNotas').value = i?.notas || ''; $('iEstado').value = i?.estado || 'pendiente'; $('iAsis').value = i?.asistentes || 1;
-  $('iNombres').value = (i?.nombres_asistentes || []).join('\n');
+  iPersonasDatos = i ? personas({ ...i, asistentes: Math.max(i.asistentes, 1) }) : [];
   $('iEnlaceBox').hidden = !i; if (i) $('iEnlace').value = B.enlaceInvitacion(i.token);
   $('iErr').textContent = ''; estadoCampos(); $('dInv').showModal();
 }
-function estadoCampos() { const c = $('iEstado').value === 'confirmado'; $('iAsisBox').hidden = !c; $('iNomBox').hidden = $('iEstado').value !== 'confirmado'; $('iAsis').max = (+$('iAcomp').value || 0) + 1; }
-$('iEstado').onchange = estadoCampos; $('iAcomp').oninput = estadoCampos;
+let iPersonasDatos = [];
+function leerPersonas() { const f = [...document.querySelectorAll('#iPersonas .fp')]; if (f.length) iPersonasDatos = f.map((x) => ({ nombre: x.querySelector('input').value, tipo: x.querySelector('select').value })); }
+function estadoCampos() {
+  leerPersonas();
+  const c = $('iEstado').value === 'confirmado'; $('iAsisBox').hidden = !c; $('iNomBox').hidden = !c; $('iAsis').max = (+$('iAcomp').value || 0) + 1;
+  const n = Math.max(1, Math.min(21, parseInt($('iAsis').value, 10) || 1));
+  $('iPersonas').innerHTML = Array.from({ length: n }, (_, k) => { const p = iPersonasDatos[k] || {}; return `<div class="fp" style="display:flex;gap:6px"><input maxlength="80" placeholder="${k === 0 ? 'Nombre de quien confirma' : 'Acompañante ' + k}" value="${esc(p.nombre || '')}" aria-label="Nombre ${k + 1}"><select style="flex:0 0 112px" aria-label="Tipo ${k + 1}"><option value="">Tipo…</option>${Object.entries(TIPO).map(([v, l]) => `<option value="${v}" ${p.tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('');
+}
+$('iEstado').onchange = estadoCampos; $('iAcomp').oninput = estadoCampos; $('iAsis').oninput = estadoCampos;
 $('bNuevo').onclick = () => abrirInv(null);
 $('fInv').onsubmit = async (e) => {
   if (e.submitter?.value === 'cancel') return;
@@ -634,9 +645,11 @@ $('fInv').onsubmit = async (e) => {
     nombre: $('iNombre').value.trim(), telefono: limpiarTel($('iTel').value), categoria: $('iCat').value.trim() || 'General',
     acompanantes_max: acomp, mesa_id: $('iMesa').value || null, mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
     estado, asistentes: estado === 'confirmado' ? parseInt($('iAsis').value, 10) || 1 : 0,
-    nombres_asistentes: estado === 'confirmado' ? $('iNombres').value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 21) : (estado === 'rechazado' ? [] : [])
+    nombres_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp input')].map((x) => x.value.trim()) : [],
+    tipos_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp select')].map((x) => x.value) : []
   };
   if (!fila.nombre) { $('iErr').textContent = 'Escribe el nombre.'; return; }
+  if (estado === 'confirmado') { const t = fila.tipos_asistentes; if (t.every((x) => !x)) fila.tipos_asistentes = []; else if (t.some((x) => !x)) { $('iErr').textContent = 'Indica el tipo (adulto, niño o bebé) de cada persona, o déjalos todos sin marcar.'; return; } }
   if (estado === 'confirmado' && fila.asistentes > acomp + 1) { $('iErr').textContent = `Con ${acomp} acompañantes el máximo es ${acomp + 1} personas.`; return; }
   if (!prev || prev.estado !== estado || prev.asistentes !== fila.asistentes) { if (estado !== 'pendiente') { fila.respondido_en = new Date().toISOString(); fila.respuesta_origen = 'admin'; } else { fila.respondido_en = null; fila.respuesta_origen = null; } }
   $('iGuardar').disabled = true;
@@ -718,7 +731,7 @@ $('impOk').onclick = async () => {
 function filasExport(lista) {
   return lista.map((i) => ({
     'Nombre': i.nombre, 'Teléfono': i.telefono || '', 'Categoría': i.categoria, 'Acompañantes autorizados': i.acompanantes_max, 'Cupos totales': i.acompanantes_max + 1,
-    'Estado': ESTADO[i.estado], 'Asistentes confirmados': i.asistentes, 'Nombres de asistentes': i.nombres_asistentes.join(', '), 'Mesa': nombreMesa(i.mesa_id),
+    'Estado': ESTADO[i.estado], 'Asistentes confirmados': i.asistentes, 'Adultos': contarTipos([i]).adulto, 'Niños': contarTipos([i]).nino, 'Bebés': contarTipos([i]).bebe, 'Nombres de asistentes': personas(i).map((p) => (p.nombre || '—') + (p.tipo ? ` (${TIPO[p.tipo].toLowerCase()})` : '')).join(', '), 'Mesa': nombreMesa(i.mesa_id),
     'Mensaje personalizado': i.mensaje_personalizado, 'Mensaje del invitado': i.mensaje_invitado, 'Restricciones alimentarias': i.restricciones, 'Notas': i.notas,
     'Aperturas': i.aperturas, 'Primera apertura': B.fechaHora(i.primera_apertura), 'Última apertura': B.fechaHora(i.ultima_apertura),
     'Fecha de respuesta': B.fechaHora(i.respondido_en), 'Respondió': i.respuesta_origen === 'admin' ? 'Registrado por los novios' : i.respuesta_origen ? 'Invitado' : '',
@@ -849,7 +862,7 @@ $('fMesas').onsubmit = async (e) => {
 function asistentesPlano() {
   const out = [];
   invs.filter((i) => i.estado === 'confirmado').forEach((i) => {
-    for (let k = 0; k < i.asistentes; k++) out.push({ persona: i.nombres_asistentes[k] || (k === 0 ? i.nombre : `Acompañante de ${i.nombre}`), invitacion: i.nombre, categoria: i.categoria, mesa: nombreMesa(i.mesa_id), restricciones: k === 0 ? i.restricciones : '' });
+    for (let k = 0; k < i.asistentes; k++) out.push({ persona: i.nombres_asistentes[k] || (k === 0 ? i.nombre : `Acompañante de ${i.nombre}`), tipo: TIPO[(i.tipos_asistentes || [])[k]] || '', invitacion: i.nombre, categoria: i.categoria, mesa: nombreMesa(i.mesa_id), restricciones: k === 0 ? i.restricciones : '' });
   });
   return out.sort((a, b) => a.persona.localeCompare(b.persona, 'es'));
 }
@@ -857,7 +870,7 @@ function imprimir(html) { $('imprimir').innerHTML = html; setTimeout(() => print
 const cabImp = (t) => `<h1>${esc(t)} · ${esc(novios())}</h1><p>${esc(B.fechaLarga(ev.fecha))} · ${esc(B.hora12(ev.hora.slice(0, 5)))}${ev.lugar_nombre ? ' · ' + esc(ev.lugar_nombre) : ''}</p>`;
 $('bImpAsist').onclick = () => {
   const l = asistentesPlano();
-  imprimir(cabImp('Lista de asistentes') + `<p>${l.length} personas confirmadas</p><table><thead><tr><th>#</th><th>Persona</th><th>Invitación</th><th>Mesa</th><th>Restricciones</th></tr></thead><tbody>${l.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.persona)}</td><td>${esc(p.invitacion)}</td><td>${esc(p.mesa)}</td><td>${esc(p.restricciones)}</td></tr>`).join('')}</tbody></table>`);
+  imprimir(cabImp('Lista de asistentes') + `<p>${l.length} personas confirmadas · ${textoTipos(contarTipos(invs))}</p><table><thead><tr><th>#</th><th>Persona</th><th>Tipo</th><th>Invitación</th><th>Mesa</th><th>Restricciones</th></tr></thead><tbody>${l.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.persona)}</td><td>${esc(p.tipo)}</td><td>${esc(p.invitacion)}</td><td>${esc(p.mesa)}</td><td>${esc(p.restricciones)}</td></tr>`).join('')}</tbody></table>`);
 };
 $('bImpMesas').onclick = () => {
   const bloques = mesas.map((m) => { const mi = invs.filter((i) => i.mesa_id === m.id && i.estado !== 'rechazado');
@@ -866,7 +879,7 @@ $('bImpMesas').onclick = () => {
 };
 $('bXlsAsist').onclick = () => {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(asistentesPlano().map((p, k) => ({ '#': k + 1, 'Persona': p.persona, 'Invitación': p.invitacion, 'Categoría': p.categoria, 'Mesa': p.mesa, 'Restricciones': p.restricciones }))), 'Asistentes');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(asistentesPlano().map((p, k) => ({ '#': k + 1, 'Persona': p.persona, 'Tipo': p.tipo, 'Invitación': p.invitacion, 'Categoría': p.categoria, 'Mesa': p.mesa, 'Restricciones': p.restricciones }))), 'Asistentes');
   const porMesa = []; mesas.forEach((m) => invs.filter((i) => i.mesa_id === m.id && i.estado !== 'rechazado').forEach((i) => porMesa.push({ 'Mesa': m.nombre, 'Invitación': i.nombre, 'Estado': ESTADO[i.estado], 'Puestos': puestos(i), 'Asistentes': i.nombres_asistentes.join(', ') })));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(porMesa.length ? porMesa : [{ 'Mesa': '', 'Invitación': '' }]), 'Por mesa');
   XLSX.writeFile(wb, `asistentes-${hoyTxt()}.xlsx`);
