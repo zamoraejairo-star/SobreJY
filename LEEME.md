@@ -32,11 +32,11 @@ Aplicación web real: base de datos PostgreSQL compartida (Supabase), autenticac
 1. En GitHub crea un repositorio nuevo, por ejemplo `boda`. Puede ser público: no contiene datos de invitados, que viven solo en Supabase.
 2. Sube todos los archivos manteniendo la carpeta `supabase/`.
 3. **Settings → Pages → Build and deployment → Deploy from a branch → main / (root)**.
-4. Tu sitio quedará en `https://zamoraejairo-star.github.io/BodaJZYL/`. Escribe esa dirección en `URL_PUBLICA` de `config.js`.
-5. En Supabase, **Authentication → URL Configuration → Site URL**: pon la dirección del panel (`https://zamoraejairo-star.github.io/BodaJZYL/admin.html`) para que funcione la recuperación de contraseña.
+4. Tu sitio quedará en `https://zamoraejairo-star.github.io/SobreJY/`. Escribe esa dirección en `URL_PUBLICA` de `config.js`.
+5. En Supabase, **Authentication → URL Configuration → Site URL**: pon la dirección del panel (`https://zamoraejairo-star.github.io/SobreJY/admin.html`) para que funcione la recuperación de contraseña.
 
 ### 3. Empezar
-1. Abre `https://zamoraejairo-star.github.io/BodaJZYL/admin.html` e ingresa.
+1. Abre `https://zamoraejairo-star.github.io/SobreJY/admin.html` e ingresa.
 2. **Evento**: completa el lugar, el código de vestimenta, el aforo, la fecha límite y las fotos.
 3. **Invitados**: crea invitaciones o descarga la plantilla, llénala en Excel e impórtala.
 4. **Envíos**: pulsa *Enviar por WhatsApp* en cada invitado. El mensaje sale listo con su enlace personal.
