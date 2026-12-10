@@ -78,6 +78,10 @@ main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 110px}
   .top{padding-bottom:14px}
 }
 nav.tabs svg{width:20px;height:20px}
+nav.tabs .badge{margin-left:4px}
+nav.tabs .sm{display:none}
+@media(max-width:700px){nav.tabs .sm{display:inline}nav.tabs .lg{display:none}}
+@media(max-width:700px){nav.tabs button{font-size:11px;padding:6px 2px;position:relative}nav.tabs .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:17px;height:17px;font-size:11px;margin:0}}
 @media(min-width:701px){nav.tabs svg{display:none}}
 .titulo-vista{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .titulo-vista h2{font-size:32px;margin-right:auto}
@@ -96,6 +100,7 @@ nav.tabs svg{width:20px;height:20px}
   </div>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
+    <button role="tab" data-v="seguimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0"/></svg><span class="lg">Seguimiento</span><span class="sm">Alertas</span> <span class="badge" id="segBadge" hidden>0</span></button>
     <button role="tab" data-v="invitados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 7M22 20c0-3-1.5-5-4-5.6"/></svg>Invitados</button>
     <button role="tab" data-v="envios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11l18-8-8 18-2-8z"/></svg>Envíos</button>
     <button role="tab" data-v="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/></svg>Mesas</button>
@@ -125,7 +130,7 @@ nav.tabs svg{width:20px;height:20px}
 <section id="v-resumen" hidden>
   <div class="titulo-vista"><h2>Resumen</h2></div>
   <div id="solBanner"></div>
-  <div id="alertas"></div>
+  <div id="segBanner"></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <div class="card"><h3>Estado de las invitaciones</h3><div id="rBarra"></div><div class="filas" id="rSeguimiento" style="margin-top:10px"></div></div>
@@ -147,6 +152,15 @@ nav.tabs svg{width:20px;height:20px}
 .chip.confirmado{background:var(--okf);color:var(--ok)}.chip.rechazado{background:var(--nof);color:var(--no)}.chip.pendiente{background:var(--penf);color:var(--pen)}
 .cuenta-lista{font-size:13px;color:var(--suave);margin:0 0 10px}
 </style>
+<section id="v-seguimiento" hidden>
+  <div class="titulo-vista"><h2>Seguimiento</h2>
+    <label class="ph" style="display:flex;gap:6px;align-items:center;margin:0">Alertar a los <input id="diasAlerta" type="number" min="1" max="60" style="width:70px;padding:6px 8px"> días sin respuesta</label></div>
+  <p class="ph" style="margin:-6px 0 14px">Solo aparecen las invitaciones que llevan esos días o más sin respuesta desde el último envío o recordatorio. Las enviadas hace menos tiempo no se muestran.</p>
+  <div id="segSol"></div>
+  <div id="alertas"></div>
+  <div id="segAcomp"></div>
+</section>
+
 <section id="v-invitados" hidden>
   <div class="titulo-vista"><h2>Invitados</h2>
     <button class="btn" id="bNuevo">+ Nueva invitación</button>
@@ -393,8 +407,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=14"></script>
-<script src="common.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="common.js?v=15"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -432,7 +446,7 @@ async function entrar() {
   $('vLogin').hidden = true; $('vApp').hidden = false;
   await cargar();
   ir(location.hash.slice(1) || 'resumen');
-  const nSeg = ev ? seguimiento().length : 0; if (nSeg) setTimeout(() => toast(`${nSeg} ${nSeg === 1 ? 'invitación necesita' : 'invitaciones necesitan'} seguimiento`), 800);
+  const nSeg = ev ? totalAlertas() : 0; if (nSeg) setTimeout(() => toast(`Tienes ${nSeg} ${nSeg === 1 ? 'alerta' : 'alertas'} de seguimiento`), 800);
 }
 function mostrarLogin(msg) { $('vApp').hidden = true; $('vLogin').hidden = false; $('lMsg').textContent = msg || ''; $('lMsg').className = 'msg err'; }
 
@@ -475,7 +489,8 @@ async function cargar() {
   pintar();
 }
 function pintar() {
-  ({ resumen: pResumen, invitados: pInvitados, envios: pEnvios, mesas: pMesas, evento: pEvento, galeria: pGaleria })[vista]();
+  pintarSegBadge();
+  ({ resumen: pResumen, seguimiento: pSeguimiento, invitados: pInvitados, envios: pEnvios, mesas: pMesas, evento: pEvento, galeria: pGaleria })[vista]();
 }
 function ir(v) {
   if (!document.getElementById('v-' + v)) v = 'resumen';
@@ -505,6 +520,7 @@ function avisarNuevas(lista) {
   solVistas = new Set(ids);
 }
 function pintarSolBadge() {
+  pintarSegBadge();
   const n = pendientes().length;
   $('solBadge').hidden = !n; $('solBadge').textContent = n;
   document.title = (n ? `(${n}) ` : '') + 'Panel de la boda';
@@ -563,6 +579,11 @@ setInterval(async () => {
 }, 45000);
 
 // ---------- Resumen ----------
+$('diasAlerta').onchange = async (e) => {
+  const v = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 3));
+  const { data, error } = await sb.from('evento').update({ dias_alerta: v }).eq('id', 1).select().single();
+  if (error) return fallo(error); ev = data; pintar(); toast('Alerta actualizada');
+};
 function seguimiento() {
   const dias = ev.dias_alerta || 3, ahora = Date.now();
   return invs.filter((i) => i.estado === 'pendiente' && i.enviado_en).map((i) => {
@@ -573,21 +594,41 @@ function seguimiento() {
 function pAlertas() {
   const l = seguimiento(), dias = ev.dias_alerta || 3;
   $('alertas').innerHTML = `<div class="card" style="margin-bottom:16px;${l.length ? 'border-color:#e6c27a;background:#fffaf0' : ''}">
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0 auto 0 0">${l.length ? `${l.length} ${l.length === 1 ? 'invitación necesita' : 'invitaciones necesitan'} seguimiento` : 'Seguimiento al día'}</h3>
-      <label class="ph" style="display:flex;gap:6px;align-items:center;margin:0">Alertar a los <input id="diasAlerta" type="number" min="1" max="60" value="${dias}" style="width:70px;padding:6px 8px"> días sin respuesta</label></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0 auto 0 0">${l.length ? `${l.length} ${l.length === 1 ? 'invitación sin respuesta' : 'invitaciones sin respuesta'} tras ${dias} días o más` : 'Invitaciones al día'}</h3>
+</div>
     ${l.length ? `<div class="filas" style="margin-top:8px">${l.slice(0, 30).map(({ i, d }) => `<div data-id="${esc(i.id)}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><button class="nombre-ficha" type="button" data-ficha="${esc(i.id)}">${esc(i.nombre)}</button><br><span class="ph">${i.recordatorios ? `${i.recordatorios} recordatorio(s) · último hace ${d} días` : `Enviada hace ${d} días`} · ${i.aperturas ? 'abrió el sobre' : 'sin abrir'}</span></span>
       ${i.telefono ? `<a class="btn wa peq" data-a="recAlerta" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : '<span class="ph">Sin teléfono</span>'}</div>`).join('')}</div>${l.length > 30 ? `<p class="ph">y ${l.length - 30} más en Envíos → Recordatorios.</p>` : ''}`
     : `<p class="ph" style="margin:6px 0 0">Ninguna invitación enviada lleva ${dias} días o más sin respuesta desde el último envío o recordatorio.</p>`}</div>`;
-  $('diasAlerta').onchange = async (e) => {
-    const v = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 3));
-    const { data, error } = await sb.from('evento').update({ dias_alerta: v }).eq('id', 1).select().single();
-    if (error) return fallo(error); ev = data; pAlertas(); toast('Alerta actualizada');
-  };
   $('alertas').querySelectorAll('[data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
   $('alertas').querySelectorAll('[data-a=recAlerta]').forEach((a) => a.onclick = () => { const i = invs.find((x) => x.id === a.closest('[data-id]').dataset.id); marcarEnvio(i, true); });
 }
-function pResumen() {
+function acompSinAvisar() { return acompanantesConTel().filter((a) => !a.avisado); }
+function totalAlertas() { return seguimiento().length + acompSinAvisar().length + pendientes().length; }
+function pintarSegBadge() { if (!ev) return; const n = totalAlertas(); $('segBadge').hidden = !n; $('segBadge').textContent = n; }
+function pSeguimiento() {
+  $('diasAlerta').value = ev.dias_alerta || 3;
+  const np = pendientes().length;
+  $('segSol').innerHTML = np ? `<div class="aviso-sol"><b>${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" type="button" id="segVerSol">Revisar</button></div>` : '';
+  if (np) $('segVerSol').onclick = () => $('bSol').click();
   pAlertas();
+  const l = acompSinAvisar(), total = acompanantesConTel().length;
+  $('segAcomp').innerHTML = `<div class="card" style="${l.length ? 'border-color:#e6c27a;background:#fffaf0' : ''}">
+    <h3 style="margin:0 0 4px">${l.length ? `${l.length} ${l.length === 1 ? 'acompañante sin avisar' : 'acompañantes sin avisar'}` : 'Acompañantes al día'}</h3>
+    <p class="ph" style="margin:0 0 6px">${total ? `Acompañantes con WhatsApp registrado: ${total}. Avisados: ${total - l.length}.` : 'Ningún acompañante tiene WhatsApp registrado todavía. Agrégalo en la ficha o al editar la invitación.'}</p>
+    ${l.length ? `<div class="filas">${l.map((a) => `<div data-id="${esc(a.i.id)}" data-k="${a.k}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><b style="font-weight:500">${esc(a.nombre)}</b><br><span class="ph">${esc(a.tel)} · acompañante de <button class="nombre-ficha" style="font-size:13px;min-height:0" type="button" data-ficha="${esc(a.i.id)}">${esc((a.i.nombres_sugeridos || [])[0] || a.i.nombre)}</button></span></span>
+      <span class="ficha-acc"><a class="btn wa peq" data-s="avisar" href="https://api.whatsapp.com/send?phone=${telWa(a.tel)}&text=${encodeURIComponent(textoAcomp(a.i, a.k))}" target="_blank" rel="noopener">Avisar</a><button class="btn sec peq" type="button" data-s="copiar">Copiar</button></span></div>`).join('')}</div>` : ''}</div>`;
+  $('segAcomp').querySelectorAll('[data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
+  $('segAcomp').querySelectorAll('[data-s]').forEach((x) => x.onclick = async () => {
+    const fila = x.closest('[data-k]'), i = invs.find((y) => y.id === fila.dataset.id), k = fila.dataset.k;
+    if (x.dataset.s === 'copiar') await copiar(textoAcomp(i, +k));
+    const { data, error } = await sb.from('invitados').update({ avisos_acompanantes: { ...(i.avisos_acompanantes || {}), [k]: new Date().toISOString() } }).eq('id', i.id).select().single();
+    if (error) return fallo(error); invs = invs.map((y) => y.id === i.id ? data : y); setTimeout(pintar, 400);
+  });
+}
+function pResumen() {
+  const nA = totalAlertas();
+  $('segBanner').innerHTML = nA ? `<div class="aviso-sol"><b>Tienes ${nA} ${nA === 1 ? 'alerta' : 'alertas'} de seguimiento: ${[[seguimiento().length, 'sin respuesta'], [acompSinAvisar().length, 'acompañantes sin avisar'], [pendientes().length, 'solicitudes de cupos']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(' · ')}</b><button class="btn peq" type="button" id="bIrSeg">Ver seguimiento</button></div>` : '';
+  if (nA) $('bIrSeg').onclick = () => ir('seguimiento');
   const np = pendientes().length;
   $('solBanner').innerHTML = np ? `<div class="aviso-sol"><b>Tienes ${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" id="bVerSol">Revisar</button></div>` : '';
   if (np) $('bVerSol').onclick = () => $('bSol').click();
