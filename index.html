@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Invitación · Jairo Camilo & Yuneisy</title>
+<meta name="description" content="Invitación de matrimonio de Jairo Camilo y Yuneisy">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#4a1427">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,400;0,500;0,600;1,400&family=Jost:wght@300;400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+/* VOICE tierna y elegante · IDEA un sobre lacrado que se abre y revela una tarjeta de boda
+   PICTURE arco botánico de líneas doradas sobre vino · COLOUR vino #4a1427, rubor #f4dcd5, champán #c6a15b
+   TYPE Pinyon Script para nombres, Cormorant para títulos, Jost para texto · LAYOUT una columna móvil, tarjetas centradas */
+:root{--vino:#4a1427;--vino2:#6b2340;--rubor:#f4dcd5;--rubor2:#fbefeb;--oro:#c6a15b;--oro2:#e2c890;--bg:#fffaf8;--ink:#2d1720;--suave:#7b5a65;--linea:#ead5cf;--ok:#2f6b4f;--no:#9b2c3b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.6 Jost,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Cormorant,Georgia,serif;font-weight:500;line-height:1.1;margin:0;text-wrap:balance}
+.script{font-family:'Pinyon Script',cursive;font-weight:400}
+button,input,textarea,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<!-- ============ Estados de carga / error ============ -->
+<style>
+.estado{position:fixed;inset:0;display:grid;place-items:center;padding:32px;background:var(--vino);color:var(--rubor);text-align:center;z-index:50}
+.estado h1{font-size:34px;color:#fff;margin-bottom:10px}.estado p{max-width:34ch;margin:0 auto;opacity:.85}
+.anillo{width:54px;height:54px;border-radius:50%;border:2px solid rgba(226,200,144,.25);border-top-color:var(--oro2);animation:gira 1s linear infinite;margin:0 auto 18px}
+@keyframes gira{to{transform:rotate(360deg)}}
+</style>
+<div class="estado" id="cargando"><div><div class="anillo"></div><p>Preparando tu invitación…</p></div></div>
+<div class="estado" id="error" hidden><div><h1 class="script" style="font-size:54px">J & Y</h1><h1 id="errTitulo">Invitación no encontrada</h1><p id="errTexto">Revisa que hayas abierto el enlace completo que te enviaron los novios.</p></div></div>
+
+<!-- ============ Sobre ============ -->
+<style>
+.sobre{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;padding-bottom:max(24px,env(safe-area-inset-bottom));
+  background:radial-gradient(120% 80% at 50% 0%,var(--vino2),var(--vino) 60%,#2c0b17);color:var(--rubor);text-align:center;transition:opacity .9s ease .9s,visibility 0s 1.8s}
+.sobre.abierto{opacity:0;visibility:hidden}
+.sobre .para{font-size:15px;opacity:.8}
+.sobre .quien{font-size:clamp(38px,11vw,56px);color:#fff;line-height:1.15;margin:4px 0 26px;padding:0 8px}
+.env{position:relative;width:min(300px,78vw);aspect-ratio:1.45;margin:0 auto 34px;perspective:900px}
+.env .cuerpo{position:absolute;inset:0;background:linear-gradient(160deg,var(--rubor2),var(--rubor));border-radius:6px;box-shadow:0 30px 60px -20px rgba(0,0,0,.55)}
+.env .carta{position:absolute;left:7%;right:7%;top:8%;bottom:8%;background:#fff;border-radius:4px;display:grid;place-items:center;transition:transform 1s cubic-bezier(.2,.8,.2,1) .45s}
+.env .carta span{font-family:'Pinyon Script';font-size:30px;color:var(--vino)}
+.env .bolsillo{position:absolute;inset:0;border-radius:6px;background:linear-gradient(150deg,#f7e3dd,#efcfc6);clip-path:polygon(0 0,50% 58%,100% 0,100% 100%,0 100%)}
+.env .solapa{position:absolute;left:0;right:0;top:0;height:62%;background:linear-gradient(180deg,#f1d3cb,#e8c0b5);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .7s ease;z-index:2}
+.env .sello{position:absolute;left:50%;top:62%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;z-index:3;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#8d2f4c,#5a1830 70%);box-shadow:0 0 0 3px rgba(198,161,91,.55),0 6px 14px rgba(0,0,0,.35);color:var(--oro2);font-family:'Pinyon Script';font-size:26px;transition:opacity .3s}
+.abierto .env .solapa{transform:rotateX(180deg);z-index:0}
+.abierto .env .sello{opacity:0}
+.abierto .env .carta{transform:translateY(-46%)}
+.btn-abrir{border:1px solid var(--oro);background:transparent;color:var(--oro2);padding:14px 34px;border-radius:999px;font-size:16px;letter-spacing:.02em;cursor:pointer;min-height:48px}
+.btn-abrir:hover,.btn-abrir:focus-visible{background:var(--oro);color:var(--vino);outline:none}
+</style>
+<div class="sobre" id="sobre" hidden>
+  <div>
+    <div class="para">Una invitación especial para</div>
+    <div class="quien script" id="sobreNombre"></div>
+    <div class="env" aria-hidden="true">
+      <div class="cuerpo"></div><div class="carta"><span id="sobreIniciales">J & Y</span></div>
+      <div class="bolsillo"></div><div class="solapa"></div><div class="sello" id="sello">J·Y</div>
+    </div>
+    <button class="btn-abrir" id="abrir">Abrir invitación</button>
+  </div>
+</div>
+
+<!-- ============ Pétalos ============ -->
+<style>
+.petalos{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.petalos i{position:absolute;top:-30px;width:14px;height:11px;border-radius:70% 0 70% 0;background:linear-gradient(135deg,#f6d2d8,#e7a9b6);opacity:.85;animation:cae linear forwards}
+@keyframes cae{to{transform:translate3d(var(--dx),110vh,0) rotate(var(--r))}}
+</style>
+<div class="petalos" id="petalos" aria-hidden="true"></div>
+
+<main id="app" hidden>
+
+<!-- ============ Portada ============ -->
+<style>
+.hero{position:relative;background:var(--vino);color:var(--rubor);text-align:center;padding:max(40px,env(safe-area-inset-top)) 20px 64px;overflow:hidden}
+.hero .arco{width:min(330px,82vw);aspect-ratio:3/4;margin:8px auto 0;position:relative}
+.hero .arco img{position:absolute;inset:9% 10% 0;width:80%;height:91%;object-fit:cover;border-radius:999px 999px 6px 6px;box-shadow:0 20px 50px -18px rgba(0,0,0,.6)}
+.hero .arco svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.hero .nombres{font-size:clamp(52px,15vw,84px);color:#fff;line-height:1.02;margin-top:14px}
+.hero .nombres .y{display:block;font-size:.55em;color:var(--oro2);margin:2px 0}
+.hero .completos{font-family:Cormorant,serif;font-style:italic;font-size:18px;opacity:.8;margin-top:10px}
+.hero .titulo{font-size:20px;color:var(--oro2);margin:22px 0 0;font-family:Cormorant,serif}
+.fecha-bloque{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;max-width:360px;margin:26px auto 0}
+.fecha-bloque .l{border-top:1px solid rgba(226,200,144,.5);border-bottom:1px solid rgba(226,200,144,.5);padding:8px 0;font-size:15px}
+.fecha-bloque .d{font-family:Cormorant,serif;font-size:62px;line-height:1;color:#fff}
+.cuenta{display:flex;justify-content:center;gap:10px;margin-top:30px}
+.cuenta div{min-width:66px;padding:10px 6px;border:1px solid rgba(226,200,144,.35);border-radius:12px;background:rgba(255,255,255,.04)}
+.cuenta b{display:block;font-family:Cormorant,serif;font-weight:500;font-size:30px;color:#fff;line-height:1.1;font-variant-numeric:tabular-nums}
+.cuenta small{font-size:12px;opacity:.75}
+.ola{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:40px;display:block}
+</style>
+<header class="hero">
+  <div class="arco" id="arco">
+    <svg viewBox="0 0 300 400" aria-hidden="true">
+      <defs><g id="hoja"><path d="M0 0 C6 -10 18 -12 24 -6 C18 0 8 4 0 0Z" fill="none" stroke="#c6a15b" stroke-width="1.1"/></g></defs>
+      <path d="M30 400 V150 A120 120 0 0 1 270 150 V400" fill="none" stroke="#c6a15b" stroke-width="1.2" opacity=".9"/>
+      <path d="M44 400 V152 A106 106 0 0 1 256 152 V400" fill="none" stroke="#e2c890" stroke-width=".6" opacity=".6"/>
+      <g id="rama"></g>
+    </svg>
+  </div>
+  <h1 class="nombres script"><span id="hNovio"></span><span class="y">&</span><span id="hNovia"></span></h1>
+  <div class="completos" id="hCompletos"></div>
+  <div class="titulo" id="hTitulo"></div>
+  <div class="fecha-bloque"><div class="l" id="hDia"></div><div class="d" id="hNum"></div><div class="l" id="hMes"></div></div>
+  <div style="margin-top:10px;font-size:16px" id="hHora"></div>
+  <div class="cuenta" id="cuenta" aria-label="Cuenta regresiva"></div>
+  <svg class="ola" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C100 0 300 0 400 40Z" fill="#fffaf8"/></svg>
+</header>
+
+<!-- ============ Secciones ============ -->
+<style>
+.sec{padding:44px 22px;max-width:620px;margin:0 auto;text-align:center}
+.sec h2{font-size:clamp(32px,8vw,42px);color:var(--vino);margin-bottom:14px}
+.orn{display:block;width:120px;height:18px;margin:0 auto 18px}
+.revela{opacity:0;transform:translateY(22px);transition:opacity .9s ease,transform .9s ease}
+.revela.si{opacity:1;transform:none}
+.mensaje-personal{font-family:Cormorant,serif;font-size:22px;line-height:1.45;font-style:italic;color:var(--vino2);margin:0 0 16px;white-space:pre-line}
+.para-quien{font-size:40px;color:var(--vino);line-height:1.15;margin-bottom:6px}
+.cupos{display:inline-block;margin-top:14px;padding:10px 18px;border-radius:999px;background:var(--rubor2);border:1px solid var(--linea);font-size:15px}
+.frase{font-family:Cormorant,serif;font-size:21px;font-style:italic;color:var(--suave);margin-top:22px}
+.tarjetas{display:grid;gap:14px;text-align:center}
+.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:24px 20px;box-shadow:0 14px 30px -24px rgba(74,20,39,.45)}
+.tarjeta h3{font-size:26px;color:var(--vino);margin:6px 0 4px}
+.tarjeta .ico{width:40px;height:40px;margin:0 auto;color:var(--oro)}
+.tarjeta p{margin:4px 0;color:var(--suave)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 22px;border-radius:999px;border:1px solid var(--vino);background:var(--vino);color:#fff;text-decoration:none;font-size:15px;cursor:pointer}
+.btn.claro{background:transparent;color:var(--vino)}
+.btn:focus-visible{outline:3px solid var(--oro2);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+.carrusel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;margin:18px -22px 0;padding-inline:22px;scrollbar-width:none}
+.carrusel::-webkit-scrollbar{display:none}
+.carrusel img{flex:0 0 78%;max-width:360px;aspect-ratio:4/5;object-fit:cover;border-radius:18px;scroll-snap-align:center}
+.historia{white-space:pre-line;color:var(--suave)}
+</style>
+
+<section class="sec revela" id="secPersonal">
+  <svg class="orn" viewBox="0 0 120 18" aria-hidden="true"><path d="M0 9H46M74 9H120" stroke="#c6a15b"/><path d="M60 2l7 7-7 7-7-7z" fill="none" stroke="#c6a15b"/></svg>
+  <div class="para-quien script" id="pNombre"></div>
+  <p class="mensaje-personal" id="pMensaje"></p>
+  <p id="pPrincipal" style="color:var(--suave);white-space:pre-line"></p>
+  <div class="cupos" id="pCupos"></div>
+  <div class="frase" id="pFrase"></div>
+</section>
+
+<section class="sec revela">
+  <h2>Detalles</h2>
+  <div class="tarjetas" id="detalles"></div>
+  <div class="btns">
+    <a class="btn claro" id="gcal" target="_blank" rel="noopener">Agregar a Google Calendar</a>
+    <button class="btn claro" id="ics" type="button">Descargar al calendario</button>
+  </div>
+</section>
+
+<section class="sec revela" id="secHistoria" hidden>
+  <h2>Nuestra historia</h2>
+  <p class="historia" id="historia"></p>
+  <div class="carrusel" id="carrusel"></div>
+</section>
+
+<!-- ============ Confirmación ============ -->
+<style>
+.rsvp{background:var(--rubor2);border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+.rsvp .sec{max-width:520px}
+.opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.opcion{min-height:58px;border-radius:16px;border:1.5px solid var(--linea);background:#fff;cursor:pointer;font-size:16px;padding:10px}
+.opcion[aria-pressed=true]{border-color:var(--vino);background:var(--vino);color:#fff}
+.campo{text-align:left;margin:14px 0}
+.campo label{display:block;font-size:14px;color:var(--suave);margin-bottom:6px}
+.campo input,.campo textarea{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--linea);background:#fff;font-weight:400}
+.campo input:focus,.campo textarea:focus{outline:2px solid var(--oro);border-color:var(--oro)}
+.contador{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0}
+.contador button{width:48px;height:48px;border-radius:50%;border:1px solid var(--vino);background:#fff;color:var(--vino);font-size:24px;cursor:pointer}
+.contador button:disabled{opacity:.3;cursor:not-allowed}
+.contador output{font-family:Cormorant,serif;font-size:44px;min-width:2ch;color:var(--vino)}
+.aviso{padding:12px 14px;border-radius:12px;font-size:15px;margin-top:12px}
+.aviso.err{background:#fde8ea;color:var(--no)}
+.respondido{background:#fff;border-radius:20px;border:1px solid var(--linea);padding:26px 20px}
+.respondido .grande{font-size:44px;color:var(--vino);line-height:1.1}
+.enviar{width:100%;margin-top:8px;min-height:54px;font-size:17px}
+.enviar[disabled]{opacity:.6}
+</style>
+<div class="rsvp" id="rsvp">
+  <section class="sec revela">
+    <h2>¿Nos acompañas?</h2>
+    <p id="rLimite" style="color:var(--suave)"></p>
+    <div id="rVista"></div>
+  </section>
+</div>
+
+<section class="sec revela" id="secRegalos" hidden>
+  <h2>Regalos</h2>
+  <p id="regalos" style="white-space:pre-line;color:var(--suave)"></p>
+</section>
+
+<section class="sec revela" id="secGaleria" hidden>
+  <h2>Comparte tus fotos</h2>
+  <p style="color:var(--suave)">El día de la boda, sube tus fotos a nuestra galería compartida. Así podremos guardar todos los recuerdos juntos.</p>
+  <div class="btns"><a class="btn" id="lnkGaleria">Ir a la galería</a></div>
+</section>
+
+<style>
+.pie{background:var(--vino);color:var(--rubor);text-align:center;padding:46px 20px max(46px,env(safe-area-inset-bottom))}
+.pie .script{font-size:46px;color:#fff}
+</style>
+<footer class="pie">
+  <div class="script" id="fNombres"></div>
+  <div id="fFecha" style="opacity:.8;margin-top:4px"></div>
+</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const B = window.Boda, $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const token = q.get('i') || '';
+const vistaPrevia = q.get('preview') === '1';
+let datos = null, eleccion = null, cantidad = 1, editando = false;
+
+const icono = {
+  anillos: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="15" cy="24" r="9"/><circle cx="25" cy="24" r="9"/><path d="M12 9l3-4 3 4-3 3z"/></svg>',
+  copa: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11 6h8l-1 10a3 3 0 01-6 0zM15 19v13M11 32h8M21 6h8l-1 10a3 3 0 01-6 0zM25 19v13M21 32h8"/></svg>',
+  traje: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 6l6 8 6-8M14 6l-7 5 3 23h20l3-23-7-5M20 14v20M17 9l3 5 3-5"/></svg>',
+  reloj: '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="20" cy="20" r="13"/><path d="M20 12v8l5 4"/></svg>'
+};
+
+function fallar(titulo, texto) {
+  $('cargando').hidden = true; $('errTitulo').textContent = titulo; $('errTexto').textContent = texto; $('error').hidden = false;
+}
+const nombreCorto = (n) => { const p = String(n).trim().split(/\s+/); return p.length >= 3 ? p.slice(0, -1).join(' ') : p[0]; };
+
+function ramas() {
+  // hojas a lo largo del arco
+  let h = '';
+  for (let i = 0; i <= 22; i++) {
+    const a = Math.PI + (i / 22) * Math.PI, x = 150 + 120 * Math.cos(a), y = 150 + 120 * Math.sin(a);
+    const rot = (a * 180 / Math.PI) + (i % 2 ? 40 : -140);
+    h += `<use href="#hoja" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${(0.9 + (i % 3) * 0.15).toFixed(2)})"/>`;
+  }
+  for (let y = 170; y < 390; y += 26) {
+    h += `<use href="#hoja" transform="translate(30 ${y}) rotate(${y % 52 ? -60 : 200})"/><use href="#hoja" transform="translate(270 ${y}) rotate(${y % 52 ? 240 : -20})"/>`;
+  }
+  $('rama').innerHTML = h;
+}
+
+function pintar() {
+  const ev = datos.evento, inv = datos.invitado;
+  document.title = `Invitación · ${nombreCorto(ev.novio)} & ${nombreCorto(ev.novia)}`;
+  $('sobreNombre').textContent = inv.nombre;
+  const ini = `${ev.novio.trim()[0] || ''} & ${ev.novia.trim()[0] || ''}`;
+  $('sobreIniciales').textContent = ini; $('sello').textContent = ini.replace(' & ', '·');
+  $('hNovio').textContent = nombreCorto(ev.novio); $('hNovia').textContent = nombreCorto(ev.novia);
+  $('hCompletos').textContent = `${ev.novio} · ${ev.novia}`;
+  $('hTitulo').textContent = ev.titulo;
+  const f = B.fechaLarga(ev.fecha).split(' ');
+  $('hDia').textContent = f[0]; $('hNum').textContent = f[1]; $('hMes').textContent = `${f[3]} ${f[5]}`;
+  $('hHora').textContent = B.hora12(ev.hora);
+  if (ev.portada_path) { const img = new Image(); img.alt = 'Foto de los novios'; img.src = B.urlFoto('fotos', ev.portada_path); $('arco').prepend(img); }
+  ramas();
+
+  $('pNombre').textContent = inv.nombre;
+  $('pMensaje').textContent = inv.mensaje || ''; $('pMensaje').hidden = !inv.mensaje;
+  $('pPrincipal').textContent = ev.mensaje_principal;
+  const n = inv.acompanantes_max + 1;
+  $('pCupos').textContent = n === 1 ? 'Hemos reservado 1 lugar en tu honor' : `Hemos reservado ${n} lugares en su honor`;
+  $('pFrase').textContent = ev.frase ? `“${ev.frase}”` : '';
+
+  const tarj = [];
+  const lugarHtml = (titulo, ic, nombre, dir, url) => `<div class="tarjeta"><div class="ico">${icono[ic]}</div><h3>${titulo}</h3>
+      <p><b style="font-weight:500;color:var(--ink)">${B.esc(nombre)}</b></p>${dir ? `<p>${B.esc(dir)}</p>` : ''}
+      ${url && /^https:\/\//.test(url) ? `<div class="btns"><a class="btn" href="${B.esc(url)}" target="_blank" rel="noopener">Cómo llegar</a></div>` : ''}</div>`;
+  tarj.push(`<div class="tarjeta"><div class="ico">${icono.reloj}</div><h3>${B.esc(B.fechaLarga(ev.fecha).replace(/^./, (c) => c.toUpperCase()))}</h3><p>${B.esc(B.hora12(ev.hora))}</p></div>`);
+  if (ev.lugar_nombre) tarj.push(lugarHtml('Ceremonia', 'anillos', ev.lugar_nombre, ev.lugar_direccion, ev.lugar_mapa_url));
+  if (ev.recepcion_nombre) tarj.push(lugarHtml('Recepción', 'copa', ev.recepcion_nombre, ev.recepcion_direccion, ev.recepcion_mapa_url));
+  if (ev.vestimenta) tarj.push(`<div class="tarjeta"><div class="ico">${icono.traje}</div><h3>Código de vestimenta</h3><p><b style="font-weight:500;color:var(--ink)">${B.esc(ev.vestimenta)}</b></p>${ev.vestimenta_detalle ? `<p>${B.esc(ev.vestimenta_detalle)}</p>` : ''}</div>`);
+  $('detalles').innerHTML = tarj.join('');
+
+  // Calendario
+  const ini0 = B.instanteEvento(ev), fin0 = new Date(ini0.getTime() + 6 * 3600e3);
+  const z = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lugar = [ev.lugar_nombre, ev.lugar_direccion].filter(Boolean).join(', ');
+  const titulo = `Matrimonio ${nombreCorto(ev.novio)} & ${nombreCorto(ev.novia)}`;
+  $('gcal').href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(titulo)}&dates=${z(ini0)}/${z(fin0)}&location=${encodeURIComponent(lugar)}&details=${encodeURIComponent(location.href.split('&')[0])}`;
+  $('ics').onclick = () => {
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Boda//ES', 'BEGIN:VEVENT', `UID:${token}@boda`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(ini0)}`, `DTEND:${z(fin0)}`,
+      `SUMMARY:${titulo}`, `LOCATION:${lugar.replace(/[,;]/g, (c) => '\\' + c)}`, 'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:Recordatorio', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'matrimonio.ics'; a.click();
+  };
+
+  if (ev.historia || (ev.fotos || []).length) {
+    $('secHistoria').hidden = false; $('historia').textContent = ev.historia || '';
+    $('carrusel').innerHTML = (ev.fotos || []).map((p) => `<img loading="lazy" alt="Foto de los novios" src="${B.esc(B.urlFoto('fotos', p))}">`).join('');
+  }
+  if (ev.regalos) { $('secRegalos').hidden = false; $('regalos').textContent = ev.regalos; }
+  if (ev.galeria_codigo) { $('secGaleria').hidden = false; $('lnkGaleria').href = B.enlaceGaleria(ev.galeria_codigo); }
+  $('fNombres').textContent = `${nombreCorto(ev.novio)} & ${nombreCorto(ev.novia)}`;
+  const p = ev.fecha.split('-'); $('fFecha').textContent = `${p[2]} · ${p[1]} · ${p[0]}`;
+  $('rLimite').textContent = ev.fecha_limite_respuesta ? `Por favor confirma antes del ${B.fechaCorta(ev.fecha_limite_respuesta)}.` : 'Tu respuesta nos ayuda a preparar cada detalle.';
+  pintarRsvp();
+  cuentaRegresiva();
+}
+
+function plazoAbierto() {
+  const ev = datos.evento, hoy = new Date().toLocaleDateString('en-CA', { timeZone: ev.zona_horaria || 'America/Bogota' });
+  if (hoy > ev.fecha) return false;
+  return !ev.fecha_limite_respuesta || hoy <= ev.fecha_limite_respuesta;
+}
+
+function pintarRsvp() {
+  const inv = datos.invitado, v = $('rVista'), max = inv.acompanantes_max + 1;
+  if (inv.estado !== 'pendiente' && !editando) {
+    const si = inv.estado === 'confirmado';
+    v.innerHTML = `<div class="respondido">
+      <div class="grande script">${si ? '¡Gracias!' : 'Te extrañaremos'}</div>
+      <p>${si ? `Confirmaste la asistencia de <b>${inv.asistentes}</b> ${inv.asistentes === 1 ? 'persona' : 'personas'}.` : 'Registramos que no podrás acompañarnos.'}</p>
+      ${si && inv.nombres_asistentes.length ? `<p style="color:var(--suave)">${inv.nombres_asistentes.map(B.esc).join(' · ')}</p>` : ''}
+      ${si && inv.mesa ? `<p>Tu mesa: <b>${B.esc(inv.mesa)}</b></p>` : ''}
+      ${inv.respondido_en ? `<p style="font-size:14px;color:var(--suave)">Respuesta registrada el ${B.esc(B.fechaHora(inv.respondido_en))}</p>` : ''}
+      ${plazoAbierto() ? '<button class="btn claro" id="cambiar" type="button">Cambiar mi respuesta</button>' : ''}</div>`;
+    const c = $('cambiar'); if (c) c.onclick = () => { editando = true; eleccion = si; cantidad = Math.max(1, inv.asistentes || max); pintarRsvp(); };
+    return;
+  }
+  if (!plazoAbierto()) { v.innerHTML = '<p class="aviso err">El plazo para confirmar terminó. Si necesitas ayuda, escríbele a los novios.</p>'; return; }
+  const nombres = inv.nombres_asistentes || [];
+  v.innerHTML = `<form id="form" novalidate>
+    <div class="opciones" role="group" aria-label="Asistencia">
+      <button type="button" class="opcion" data-v="1" aria-pressed="${eleccion === true}">Sí, asistiré</button>
+      <button type="button" class="opcion" data-v="0" aria-pressed="${eleccion === false}">No podré asistir</button>
+    </div>
+    <div id="siBloque" ${eleccion === true ? '' : 'hidden'}>
+      ${max > 1 ? `<div class="campo"><label style="text-align:center">¿Cuántas personas asistirán? (máximo ${max})</label>
+        <div class="contador"><button type="button" id="menos" aria-label="Menos">−</button><output id="cant">${cantidad}</output><button type="button" id="mas" aria-label="Más">+</button></div></div>` : ''}
+      <div id="nombres"></div>
+      <div class="campo"><label for="restr">Restricciones alimentarias (opcional)</label><input id="restr" maxlength="300" value="${B.esc(inv.restricciones || '')}" placeholder="Vegetariano, alergias…"></div>
+    </div>
+    <div id="msgBloque" ${eleccion === null ? 'hidden' : ''}>
+      <div class="campo"><label for="msg">Mensaje para los novios (opcional)</label><textarea id="msg" rows="3" maxlength="600">${B.esc(inv.mensaje_invitado || '')}</textarea></div>
+      <button class="btn enviar" id="enviar" type="submit">Enviar respuesta</button>
+    </div>
+    <div id="formErr" class="aviso err" hidden role="alert"></div>
+  </form>`;
+  const pintarNombres = () => {
+    const prev = [...document.querySelectorAll('#nombres input')].map((i) => i.value);
+    const lista = prev.length ? prev : nombres;
+    $('nombres').innerHTML = Array.from({ length: cantidad }, (_, i) =>
+      `<div class="campo"><label for="n${i}">${i === 0 ? 'Nombre de quien confirma' : `Acompañante ${i}`}</label><input id="n${i}" maxlength="80" autocomplete="${i === 0 ? 'name' : 'off'}" value="${B.esc(lista[i] || '')}"></div>`).join('');
+    if ($('menos')) { $('menos').disabled = cantidad <= 1; $('mas').disabled = cantidad >= max; $('cant').textContent = cantidad; }
+  };
+  pintarNombres();
+  v.querySelectorAll('.opcion').forEach((b) => b.onclick = () => {
+    eleccion = b.dataset.v === '1';
+    v.querySelectorAll('.opcion').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $('siBloque').hidden = !eleccion; $('msgBloque').hidden = false;
+  });
+  if ($('menos')) {
+    $('menos').onclick = () => { if (cantidad > 1) { cantidad--; pintarNombres(); } };
+    $('mas').onclick = () => { if (cantidad < max) { cantidad++; pintarNombres(); } };
+  }
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    const err = $('formErr'); err.hidden = true;
+    if (eleccion === null) { err.textContent = 'Elige si asistirás o no.'; err.hidden = false; return; }
+    const lista = [...document.querySelectorAll('#nombres input')].map((i) => i.value.trim());
+    if (eleccion && !lista[0]) { err.textContent = 'Escribe el nombre de quien confirma.'; err.hidden = false; $('n0').focus(); return; }
+    const btn = $('enviar'); btn.disabled = true; btn.textContent = 'Enviando…';
+    const { data, error } = await B.sb.rpc('responder_invitacion', {
+      p_token: token, p_asiste: eleccion, p_asistentes: eleccion ? cantidad : 0,
+      p_nombres: eleccion ? lista.filter(Boolean) : [], p_mensaje: $('msg').value, p_restricciones: eleccion ? $('restr').value : ''
+    });
+    btn.disabled = false; btn.textContent = 'Enviar respuesta';
+    if (error) { err.textContent = B.mensajeError(error); err.hidden = false; return; }
+    datos = data; editando = false; pintarRsvp();
+    if (eleccion) lluvia(40);
+    $('rsvp').scrollIntoView({ block: 'start' });
+  };
+}
+
+let tCuenta;
+function cuentaRegresiva() {
+  const meta = B.instanteEvento(datos.evento).getTime();
+  const tick = () => {
+    let s = Math.max(0, Math.floor((meta - Date.now()) / 1000));
+    const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600; const m = Math.floor(s / 60); s %= 60;
+    $('cuenta').innerHTML = [[d, d === 1 ? 'día' : 'días'], [h, 'horas'], [m, 'min'], [s, 'seg']].map(([n, l]) => `<div><b>${String(n).padStart(2, '0')}</b><small>${l}</small></div>`).join('');
+  };
+  tick(); clearInterval(tCuenta); tCuenta = setInterval(tick, 1000);
+}
+
+function lluvia(n) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('petalos');
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px');
+    p.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+    p.style.animationDuration = (5 + Math.random() * 5) + 's';
+    p.style.animationDelay = (Math.random() * 3) + 's';
+    const k = 0.6 + Math.random() * 0.8; p.style.width = (14 * k) + 'px'; p.style.height = (11 * k) + 'px';
+    p.addEventListener('animationend', () => p.remove());
+    c.appendChild(p);
+  }
+}
+
+function revelar() {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('si'); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll('.revela').forEach((el) => io.observe(el));
+}
+
+async function iniciar() {
+  if (!B.configurado || !B.sb) return fallar('Falta configurar', 'Edita config.js con la URL y la clave pública de Supabase.');
+  if (!token) return fallar('Invitación personal', 'Esta invitación se abre con el enlace personal que te enviaron los novios.');
+  const t = setTimeout(() => { if (!datos) fallar('Sin conexión', 'No pudimos cargar tu invitación. Revisa tu internet y vuelve a abrir el enlace.'); }, 15000);
+  const { data, error } = await B.sb.rpc('ver_invitacion', { p_token: token, p_registrar: !vistaPrevia });
+  clearTimeout(t);
+  if (error) return fallar('Sin conexión', B.mensajeError(error));
+  if (!data) return fallar('Invitación no encontrada', 'Este enlace no es válido o fue reemplazado. Pide a los novios tu enlace actualizado.');
+  datos = data; eleccion = data.invitado.estado === 'pendiente' ? null : data.invitado.estado === 'confirmado';
+  cantidad = Math.max(1, data.invitado.asistentes || data.invitado.acompanantes_max + 1);
+  pintar();
+  $('cargando').hidden = true; $('sobre').hidden = false; $('app').hidden = false;
+  revelar();
+  $('abrir').onclick = () => { $('sobre').classList.add('abierto'); setTimeout(() => lluvia(26), 900); setTimeout(() => $('sobre').remove(), 2000); };
+}
+iniciar();
+}
+</script>
+</body>
+</html>

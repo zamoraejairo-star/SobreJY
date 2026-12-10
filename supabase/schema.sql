@@ -1,0 +1,357 @@
+-- =====================================================================
+--  Boda Jairo Camilo & Yuneisy · Esquema de base de datos (Supabase)
+--  Ejecutar completo en: Supabase → SQL Editor → New query → Run
+--  Es idempotente: puede ejecutarse de nuevo para actualizar funciones.
+-- =====================================================================
+
+-- ---------- Utilidades ----------------------------------------------
+-- Identificador aleatorio seguro (122 bits) en formato URL-safe de 22 caracteres.
+create or replace function public.token_aleatorio()
+returns text language sql volatile as $$
+  select translate(encode(decode(replace(gen_random_uuid()::text, '-', ''), 'hex'), 'base64'), '+/=', '-_')
+$$;
+
+-- ---------- Tablas ----------------------------------------------------
+create table if not exists public.administradores (
+  user_id   uuid primary key references auth.users(id) on delete cascade,
+  email     text,
+  creado_en timestamptz not null default now()
+);
+
+create or replace function public.es_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.administradores where user_id = auth.uid())
+$$;
+
+create table if not exists public.evento (
+  id                     int primary key default 1 check (id = 1),
+  novio                  text not null default 'Jairo Camilo Zamora' check (length(novio) between 1 and 80),
+  novia                  text not null default 'Yuneisy Lagos'       check (length(novia) between 1 and 80),
+  fecha                  date not null default '2027-01-03',
+  hora                   time not null default '15:00',
+  zona_horaria           text not null default 'America/Bogota',
+  titulo                 text not null default '¡Nos casamos!' check (length(titulo) <= 80),
+  mensaje_principal      text not null default 'Con la bendición de Dios y de nuestras familias, tenemos la alegría de invitarte a celebrar nuestro matrimonio.' check (length(mensaje_principal) <= 600),
+  frase                  text not null default '' check (length(frase) <= 300),
+  historia               text not null default '' check (length(historia) <= 2000),
+  lugar_nombre           text not null default '' check (length(lugar_nombre) <= 120),
+  lugar_direccion        text not null default '' check (length(lugar_direccion) <= 200),
+  lugar_mapa_url         text not null default '' check (lugar_mapa_url = '' or lugar_mapa_url ~ '^https://'),
+  recepcion_nombre       text not null default '' check (length(recepcion_nombre) <= 120),
+  recepcion_direccion    text not null default '' check (length(recepcion_direccion) <= 200),
+  recepcion_mapa_url     text not null default '' check (recepcion_mapa_url = '' or recepcion_mapa_url ~ '^https://'),
+  vestimenta             text not null default '' check (length(vestimenta) <= 80),
+  vestimenta_detalle     text not null default '' check (length(vestimenta_detalle) <= 400),
+  regalos                text not null default '' check (length(regalos) <= 600),
+  portada_path           text,
+  fotos                  jsonb not null default '[]'::jsonb check (jsonb_typeof(fotos) = 'array'),
+  fecha_limite_respuesta date,
+  capacidad_total        int check (capacidad_total is null or capacidad_total > 0),
+  plantilla_invitacion   text not null default E'Hola {nombre} 💍\n\nCon mucha alegría te invitamos a nuestro matrimonio el {fecha} a las {hora}.\n\n{mensaje}\n\nAbre tu invitación y confirma tu asistencia aquí:\n{enlace}\n\nCon cariño,\n{novios}',
+  plantilla_recordatorio text not null default E'Hola {nombre} 🌸\n\nTe recordamos que aún no hemos recibido tu confirmación para nuestro matrimonio del {fecha}. Nos encantaría contar contigo.\n\nPuedes responder aquí:\n{enlace}\n\n{novios}',
+  galeria_codigo         text not null default left(public.token_aleatorio(), 12),
+  galeria_activa         boolean not null default true,
+  actualizado_en         timestamptz not null default now()
+);
+insert into public.evento (id) values (1) on conflict (id) do nothing;
+
+create table if not exists public.mesas (
+  id        uuid primary key default gen_random_uuid(),
+  nombre    text not null check (length(trim(nombre)) between 1 and 60),
+  capacidad int  not null default 10 check (capacidad between 1 and 60),
+  orden     int  not null default 0,
+  creado_en timestamptz not null default now()
+);
+
+create table if not exists public.invitados (
+  id                    uuid primary key default gen_random_uuid(),
+  token                 text not null unique default public.token_aleatorio(),
+  nombre                text not null check (length(trim(nombre)) between 1 and 120),
+  telefono              text check (telefono is null or telefono ~ '^\+?[0-9 ()-]{7,20}$'),
+  categoria             text not null default 'General' check (length(categoria) between 1 and 40),
+  acompanantes_max      int  not null default 0 check (acompanantes_max between 0 and 20),
+  mensaje_personalizado text not null default '' check (length(mensaje_personalizado) <= 1000),
+  estado                text not null default 'pendiente' check (estado in ('pendiente','confirmado','rechazado')),
+  asistentes            int  not null default 0,
+  nombres_asistentes    jsonb not null default '[]'::jsonb check (jsonb_typeof(nombres_asistentes) = 'array'),
+  mensaje_invitado      text not null default '' check (length(mensaje_invitado) <= 600),
+  restricciones         text not null default '' check (length(restricciones) <= 300),
+  mesa_id               uuid references public.mesas(id) on delete set null,
+  notas                 text not null default '' check (length(notas) <= 1000),
+  aperturas             int  not null default 0,
+  primera_apertura      timestamptz,
+  ultima_apertura       timestamptz,
+  respondido_en         timestamptz,
+  respuesta_origen      text check (respuesta_origen in ('invitado','admin')),
+  enviado_en            timestamptz,
+  recordatorios         int  not null default 0,
+  ultimo_recordatorio   timestamptz,
+  creado_en             timestamptz not null default now(),
+  actualizado_en        timestamptz not null default now(),
+  constraint asistentes_validos check (
+    (estado = 'confirmado' and asistentes between 1 and acompanantes_max + 1)
+    or (estado <> 'confirmado' and asistentes = 0)
+  )
+);
+create index if not exists invitados_estado_idx on public.invitados (estado);
+create index if not exists invitados_mesa_idx   on public.invitados (mesa_id);
+
+create table if not exists public.fotos_galeria (
+  id        uuid primary key default gen_random_uuid(),
+  path      text not null unique,
+  autor     text not null default '' check (length(autor) <= 60),
+  mensaje   text not null default '' check (length(mensaje) <= 200),
+  visible   boolean not null default true,
+  creado_en timestamptz not null default now()
+);
+create index if not exists fotos_galeria_fecha_idx on public.fotos_galeria (creado_en desc);
+
+-- ---------- Validaciones del servidor (triggers) ----------------------
+-- Puestos que ocupa una invitación: confirmados = asistentes; pendientes reservan su cupo completo.
+create or replace function public.puestos(estado text, asistentes int, acompanantes_max int)
+returns int language sql immutable as $$
+  select case estado when 'confirmado' then asistentes when 'pendiente' then acompanantes_max + 1 else 0 end
+$$;
+
+create or replace function public.validar_invitado()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_cap int; v_usados int; v_mesa_cap int; v_mesa_usados int;
+begin
+  new.nombre := trim(new.nombre);
+  new.actualizado_en := now();
+  if new.estado <> 'confirmado' then
+    new.asistentes := 0;
+    if new.estado = 'pendiente' then new.nombres_asistentes := '[]'::jsonb; end if;
+  end if;
+
+  -- Cupo total del evento (solo cuenta personas confirmadas)
+  if new.estado = 'confirmado' and (tg_op = 'INSERT' or old.estado <> 'confirmado' or new.asistentes > old.asistentes) then
+    select capacidad_total into v_cap from evento where id = 1 for update;  -- serializa confirmaciones simultáneas
+    if v_cap is not null then
+      select coalesce(sum(asistentes), 0) into v_usados
+        from invitados where estado = 'confirmado' and id <> new.id;
+      if v_usados + new.asistentes > v_cap then
+        raise exception 'SIN_CUPOS_EVENTO' using hint = (v_cap - v_usados)::text;
+      end if;
+    end if;
+  end if;
+
+  -- Capacidad de mesa: se valida en las asignaciones hechas por los novios
+  if new.mesa_id is not null and public.es_admin()
+     and (tg_op = 'INSERT' or new.mesa_id is distinct from old.mesa_id or new.acompanantes_max > old.acompanantes_max) then
+    select capacidad into v_mesa_cap from mesas where id = new.mesa_id;
+    select coalesce(sum(public.puestos(estado, asistentes, acompanantes_max)), 0) into v_mesa_usados
+      from invitados where mesa_id = new.mesa_id and id <> new.id;
+    if v_mesa_usados + public.puestos(new.estado, new.asistentes, new.acompanantes_max) > v_mesa_cap then
+      raise exception 'MESA_LLENA' using hint = greatest(v_mesa_cap - v_mesa_usados, 0)::text;
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists trg_validar_invitado on public.invitados;
+create trigger trg_validar_invitado before insert or update on public.invitados
+  for each row execute function public.validar_invitado();
+
+create or replace function public.tocar_evento()
+returns trigger language plpgsql as $$
+begin new.actualizado_en := now(); return new; end $$;
+drop trigger if exists trg_tocar_evento on public.evento;
+create trigger trg_tocar_evento before update on public.evento
+  for each row execute function public.tocar_evento();
+
+-- ---------- Seguridad por filas (RLS) ---------------------------------
+alter table public.administradores enable row level security;
+alter table public.evento          enable row level security;
+alter table public.mesas           enable row level security;
+alter table public.invitados       enable row level security;
+alter table public.fotos_galeria   enable row level security;
+
+drop policy if exists admin_todo on public.administradores;
+create policy admin_todo on public.administradores for select to authenticated using (public.es_admin());
+drop policy if exists admin_todo on public.evento;
+create policy admin_todo on public.evento for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists admin_todo on public.mesas;
+create policy admin_todo on public.mesas for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists admin_todo on public.invitados;
+create policy admin_todo on public.invitados for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists admin_todo on public.fotos_galeria;
+create policy admin_todo on public.fotos_galeria for all to authenticated using (public.es_admin()) with check (public.es_admin());
+
+-- Los invitados (rol anon) no leen tablas: solo usan las funciones de abajo.
+
+-- ---------- Funciones públicas (invitados) ----------------------------
+create or replace function public.evento_publico()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'novio', novio, 'novia', novia, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'),
+    'zona_horaria', zona_horaria, 'titulo', titulo, 'mensaje_principal', mensaje_principal,
+    'frase', frase, 'historia', historia,
+    'lugar_nombre', lugar_nombre, 'lugar_direccion', lugar_direccion, 'lugar_mapa_url', lugar_mapa_url,
+    'recepcion_nombre', recepcion_nombre, 'recepcion_direccion', recepcion_direccion, 'recepcion_mapa_url', recepcion_mapa_url,
+    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'regalos', regalos,
+    'portada_path', portada_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
+    'galeria_codigo', case when galeria_activa then galeria_codigo end
+  ) from evento where id = 1
+$$;
+
+create or replace function public.ver_invitacion(p_token text, p_registrar boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then return null; end if;
+  select * into v from invitados where token = p_token;
+  if not found then return null; end if;
+  if p_registrar then
+    update invitados set aperturas = aperturas + 1,
+           primera_apertura = coalesce(primera_apertura, now()), ultima_apertura = now()
+     where id = v.id;
+  end if;
+  return jsonb_build_object(
+    'evento', public.evento_publico(),
+    'invitado', jsonb_build_object(
+      'nombre', v.nombre, 'acompanantes_max', v.acompanantes_max,
+      'mensaje', v.mensaje_personalizado, 'estado', v.estado, 'asistentes', v.asistentes,
+      'nombres_asistentes', v.nombres_asistentes, 'mensaje_invitado', v.mensaje_invitado,
+      'restricciones', v.restricciones, 'respondido_en', v.respondido_en,
+      'mesa', case when v.estado = 'confirmado' then (select nombre from mesas where id = v.mesa_id) end
+    ));
+end $$;
+
+create or replace function public.responder_invitacion(
+  p_token text, p_asiste boolean, p_asistentes int default 0,
+  p_nombres jsonb default '[]'::jsonb, p_mensaje text default '', p_restricciones text default '')
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados; e evento; v_hoy date; v_nombres jsonb;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then raise exception 'INVITACION_NO_VALIDA'; end if;
+  select * into v from invitados where token = p_token for update;
+  if not found then raise exception 'INVITACION_NO_VALIDA'; end if;
+  select * into e from evento where id = 1;
+  v_hoy := (now() at time zone e.zona_horaria)::date;
+  if v_hoy > e.fecha then raise exception 'EVENTO_PASADO'; end if;
+  if e.fecha_limite_respuesta is not null and v_hoy > e.fecha_limite_respuesta then
+    raise exception 'PLAZO_VENCIDO';
+  end if;
+  if p_asiste is null then raise exception 'RESPUESTA_INCOMPLETA'; end if;
+
+  if p_asiste then
+    if p_asistentes is null or p_asistentes < 1 or p_asistentes > v.acompanantes_max + 1 then
+      raise exception 'CUPOS_EXCEDIDOS' using hint = (v.acompanantes_max + 1)::text;
+    end if;
+    if p_nombres is null or jsonb_typeof(p_nombres) <> 'array' then p_nombres := '[]'::jsonb; end if;
+    select coalesce(jsonb_agg(left(trim(x), 80)), '[]'::jsonb) into v_nombres
+      from (select x from jsonb_array_elements_text(p_nombres) with ordinality t(x, n)
+             where trim(x) <> '' order by n limit p_asistentes) s;
+  else
+    p_asistentes := 0; v_nombres := '[]'::jsonb;
+  end if;
+
+  update invitados set
+    estado = case when p_asiste then 'confirmado' else 'rechazado' end,
+    asistentes = p_asistentes,
+    nombres_asistentes = v_nombres,
+    mensaje_invitado = left(coalesce(trim(p_mensaje), ''), 600),
+    restricciones = left(coalesce(trim(p_restricciones), ''), 300),
+    respondido_en = now(), respuesta_origen = 'invitado'
+  where id = v.id;
+
+  return public.ver_invitacion(p_token, false);
+end $$;
+
+-- ---------- Galería colaborativa --------------------------------------
+create or replace function public.galeria_codigo_valido(p_codigo text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from evento where id = 1 and galeria_activa and galeria_codigo = p_codigo)
+$$;
+
+create or replace function public.ver_galeria(p_codigo text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.galeria_codigo_valido(p_codigo) then jsonb_build_object(
+    'novio', e.novio, 'novia', e.novia, 'fecha', e.fecha,
+    'fotos', coalesce((select jsonb_agg(jsonb_build_object('path', f.path, 'autor', f.autor,
+              'mensaje', f.mensaje, 'creado_en', f.creado_en) order by f.creado_en desc)
+              from (select * from fotos_galeria where visible order by creado_en desc limit 600) f), '[]'::jsonb)
+  ) end
+  from evento e where e.id = 1
+$$;
+
+create or replace function public.registrar_foto(p_codigo text, p_path text, p_autor text default '', p_mensaje text default '')
+returns jsonb language plpgsql security definer set search_path = public, storage as $$
+declare v_id uuid;
+begin
+  if not public.galeria_codigo_valido(p_codigo) then raise exception 'GALERIA_CERRADA'; end if;
+  if p_path is null or p_path !~ ('^' || p_codigo || '/[A-Za-z0-9_-]{8,80}\.(jpg|jpeg|png|webp)$') then
+    raise exception 'ARCHIVO_NO_VALIDO';
+  end if;
+  if not exists (select 1 from storage.objects where bucket_id = 'galeria' and name = p_path) then
+    raise exception 'ARCHIVO_NO_ENCONTRADO';
+  end if;
+  if (select count(*) from fotos_galeria where creado_en > now() - interval '1 minute') >= 60 then
+    raise exception 'DEMASIADAS_FOTOS';
+  end if;
+  insert into fotos_galeria (path, autor, mensaje)
+  values (p_path, left(coalesce(trim(p_autor), ''), 60), left(coalesce(trim(p_mensaje), ''), 200))
+  on conflict (path) do nothing
+  returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end $$;
+
+-- ---------- Funciones de administración -------------------------------
+create or replace function public.regenerar_token(p_id uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if not public.es_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  update invitados set token = public.token_aleatorio() where id = p_id returning token into t;
+  return t;
+end $$;
+
+create or replace function public.regenerar_codigo_galeria()
+returns text language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if not public.es_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  update evento set galeria_codigo = left(public.token_aleatorio(), 12) where id = 1 returning galeria_codigo into t;
+  return t;
+end $$;
+
+-- ---------- Permisos de ejecución -------------------------------------
+revoke execute on function public.validar_invitado() from public;
+revoke execute on function public.regenerar_token(uuid) from anon;
+revoke execute on function public.regenerar_codigo_galeria() from anon;
+grant execute on function public.ver_invitacion(text, boolean) to anon, authenticated;
+grant execute on function public.responder_invitacion(text, boolean, int, jsonb, text, text) to anon, authenticated;
+grant execute on function public.ver_galeria(text) to anon, authenticated;
+grant execute on function public.registrar_foto(text, text, text, text) to anon, authenticated;
+grant execute on function public.galeria_codigo_valido(text) to anon, authenticated;
+grant execute on function public.es_admin() to anon, authenticated;
+
+-- ---------- Almacenamiento de fotos -----------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('fotos',   'fotos',   true, 10485760, array['image/jpeg','image/png','image/webp']),
+  ('galeria', 'galeria', true, 10485760, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists "fotos: admin sube"    on storage.objects;
+drop policy if exists "fotos: admin edita"   on storage.objects;
+drop policy if exists "fotos: admin borra"   on storage.objects;
+drop policy if exists "galeria: invitados suben" on storage.objects;
+
+create policy "fotos: admin sube" on storage.objects for insert to authenticated
+  with check (bucket_id in ('fotos','galeria') and public.es_admin());
+create policy "fotos: admin edita" on storage.objects for update to authenticated
+  using (bucket_id in ('fotos','galeria') and public.es_admin());
+create policy "fotos: admin borra" on storage.objects for delete to authenticated
+  using (bucket_id in ('fotos','galeria') and public.es_admin());
+create policy "galeria: invitados suben" on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'galeria' and public.galeria_codigo_valido((storage.foldername(name))[1]));
+
+-- ---------- Alta de administradores -----------------------------------
+-- Después de crear los dos usuarios en Authentication → Users, ejecutar
+-- (cambiando los correos):
+--
+-- insert into public.administradores (user_id, email)
+-- select id, email from auth.users where email in ('novio@correo.com', 'novia@correo.com')
+-- on conflict do nothing;
