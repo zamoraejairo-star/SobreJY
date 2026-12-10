@@ -162,6 +162,7 @@ button,input,textarea,select{font:inherit;color:inherit}
   <p class="mensaje-personal" id="pMensaje"></p>
   <p id="pPrincipal" style="color:var(--suave);white-space:pre-line"></p>
   <div class="cupos" id="pCupos"></div>
+  <p id="pPara" style="margin:10px 0 0;color:var(--suave)" hidden></p>
   <div class="frase" id="pFrase"></div>
 </section>
 
@@ -251,8 +252,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=9"></script>
-<script src="common.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="common.js?v=10"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -304,6 +305,8 @@ function pintar() {
   $('pPrincipal').textContent = ev.mensaje_principal;
   const n = inv.acompanantes_max + 1;
   $('pCupos').textContent = n === 1 ? 'Hemos reservado 1 lugar en tu honor' : `Hemos reservado ${n} lugares en su honor`;
+  const sug = (inv.nombres_sugeridos || []).map((x) => String(x).trim()).filter(Boolean);
+  if (sug.length) { $('pPara').hidden = false; $('pPara').textContent = 'Para: ' + (sug.length > 1 ? sug.slice(0, -1).join(', ') + ' y ' + sug[sug.length - 1] : sug[0]); }
   $('pFrase').textContent = ev.frase ? `“${ev.frase}”` : '';
 
   const tarj = [];
@@ -415,8 +418,8 @@ function pintarRsvp() {
   if (inv.estado !== 'pendiente' && !editando) {
     const si = inv.estado === 'confirmado';
     v.innerHTML = `<div class="respondido">
-      <div class="grande script">${si ? '¡Gracias!' : 'Te extrañaremos'}</div>
-      <p>${si ? `Confirmaste la asistencia de <b>${inv.asistentes}</b> ${inv.asistentes === 1 ? 'persona' : 'personas'}.` : 'Registramos que no podrás acompañarnos.'}</p>
+      <div class="grande script">${si ? '¡Gracias!' : 'Gracias por contarnos'}</div>
+      <p ${si ? '' : 'style="white-space:pre-line;color:var(--ink);font-size:17px;line-height:1.6"'}>${si ? `Confirmaste la asistencia de <b>${inv.asistentes}</b> ${inv.asistentes === 1 ? 'persona' : 'personas'}.` : B.esc(datos.evento.mensaje_rechazo || 'Gracias por avisarnos. Te llevaremos en el corazón ese día.')}</p>
       ${si ? `<p style="color:var(--suave)">${Array.from({ length: inv.asistentes }, (_, k) => { const n = (inv.nombres_asistentes || [])[k] || (k === 0 ? 'Tú' : `Acompañante ${k}`), t = (inv.tipos_asistentes || [])[k]; return B.esc(n) + (t && t !== 'adulto' ? ` <span class="tipo-tag">${TIPO[t]}</span>` : ''); }).join(' · ')}</p>${(inv.tipos_asistentes || []).length ? `<p style="font-size:15px">${resumenTipos(inv.tipos_asistentes)}</p>` : ''}` : ''}
       ${si && inv.mesa ? `<p>Tu mesa: <b>${B.esc(inv.mesa)}</b></p>` : ''}
       ${inv.respondido_en ? `<p style="font-size:14px;color:var(--suave)">Respuesta registrada el ${B.esc(B.fechaHora(inv.respondido_en))}</p>` : ''}
@@ -425,7 +428,7 @@ function pintarRsvp() {
     return;
   }
   if (!plazoAbierto()) { v.innerHTML = '<p class="aviso err">El plazo para confirmar terminó. Si necesitas ayuda, escríbele a los novios.</p>'; return; }
-  const nombres = inv.nombres_asistentes || [];
+  const nombres = (inv.nombres_asistentes || []).some((x) => String(x).trim()) ? inv.nombres_asistentes : (inv.nombres_sugeridos || []);
   v.innerHTML = `<form id="form" novalidate>
     <div class="opciones" role="group" aria-label="Asistencia">
       <button type="button" class="opcion" data-v="1" aria-pressed="${eleccion === true}">Sí, asistiré</button>

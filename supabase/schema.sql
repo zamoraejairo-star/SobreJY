@@ -623,3 +623,58 @@ begin
   return public.ver_invitacion(p_token, false);
 end $$;
 grant execute on function public.responder_invitacion(text, boolean, int, jsonb, text, text, jsonb) to anon, authenticated;
+
+-- =====================================================================
+--  Mensaje para quien no puede asistir y nombres prediligenciados
+-- =====================================================================
+alter table public.evento add column if not exists mensaje_rechazo text not null default
+  'Gracias por avisarnos. Aunque no puedas acompañarnos ese día, quisimos compartirte esta noticia porque eres muy importante para nosotros y queremos hacerte partícipe de este momento. Te invitamos a acompañarnos espiritualmente, elevando tus oraciones por nuestra unión matrimonial. 🤍'
+  check (length(mensaje_rechazo) <= 800);
+alter table public.invitados add column if not exists nombres_sugeridos jsonb not null default '[]'::jsonb;
+alter table public.invitados drop constraint if exists nombres_sugeridos_validos;
+alter table public.invitados add constraint nombres_sugeridos_validos check (jsonb_typeof(nombres_sugeridos) = 'array' and jsonb_array_length(nombres_sugeridos) <= 21);
+
+create or replace function public.evento_publico()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'novio', novio, 'novia', novia, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'),
+    'zona_horaria', zona_horaria, 'titulo', titulo, 'mensaje_principal', mensaje_principal,
+    'frase', frase, 'historia', historia,
+    'lugar_nombre', lugar_nombre, 'lugar_direccion', lugar_direccion, 'lugar_mapa_url', lugar_mapa_url,
+    'recepcion_nombre', recepcion_nombre, 'recepcion_direccion', recepcion_direccion, 'recepcion_mapa_url', recepcion_mapa_url,
+    'vestimenta', vestimenta, 'vestimenta_detalle', vestimenta_detalle, 'colores_reservados', colores_reservados, 'regalos', regalos,
+    'portada_path', portada_path, 'tarjeta_path', tarjeta_path, 'fotos', fotos, 'fecha_limite_respuesta', fecha_limite_respuesta,
+    'whatsapp_novios', whatsapp_novios, 'mensaje_rechazo', mensaje_rechazo,
+    'galeria_codigo', case when galeria_activa then galeria_codigo end
+  ) from evento where id = 1
+$$;
+revoke execute on function public.evento_publico() from public, anon, authenticated;
+
+create or replace function public.ver_invitacion(p_token text, p_registrar boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then return null; end if;
+  select * into v from invitados where token = p_token;
+  if not found then return null; end if;
+  if p_registrar then
+    update invitados set aperturas = aperturas + 1,
+           primera_apertura = coalesce(primera_apertura, now()), ultima_apertura = now()
+     where id = v.id;
+  end if;
+  return jsonb_build_object(
+    'evento', public.evento_publico(),
+    'invitado', jsonb_build_object(
+      'nombre', v.nombre, 'acompanantes_max', v.acompanantes_max,
+      'mensaje', v.mensaje_personalizado, 'estado', v.estado, 'asistentes', v.asistentes,
+      'nombres_asistentes', v.nombres_asistentes, 'tipos_asistentes', v.tipos_asistentes,
+      'nombres_sugeridos', v.nombres_sugeridos,
+      'mensaje_invitado', v.mensaje_invitado,
+      'restricciones', v.restricciones, 'respondido_en', v.respondido_en,
+      'mesa', case when v.estado = 'confirmado' then (select nombre from mesas where id = v.mesa_id) end
+    ),
+    'solicitud', (select jsonb_build_object('cantidad', s.cantidad, 'motivo', s.motivo, 'estado', s.estado, 'aprobados', s.aprobados,
+                    'respuesta', s.respuesta, 'creado_en', s.creado_en, 'resuelto_en', s.resuelto_en)
+                  from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
+                  order by s.creado_en desc limit 1));
+end $$;
