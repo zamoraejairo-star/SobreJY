@@ -719,3 +719,16 @@ returns jsonb language sql stable security definer set search_path = public as $
   ) from evento where id = 1
 $$;
 revoke execute on function public.evento_publico() from public, anon, authenticated;
+
+-- =====================================================================
+--  Música de fondo de la invitación
+-- =====================================================================
+alter table public.evento add column if not exists musica_path text;
+alter table public.evento add column if not exists musica_volumen int not null default 25 check (musica_volumen between 5 and 100);
+update storage.buckets set file_size_limit = 15728640,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp3','audio/mp4','audio/x-m4a','audio/aac']
+where id = 'fotos';
+-- evento_publico() incluye 'musica_path' y 'musica_volumen' (ver migración musica_fondo)
+alter table public.evento add column if not exists musica_activa boolean not null default true;
+-- evento_publico() incluye además 'musica_activa' (ver migración musica_activa).
+-- Sin canción subida se usa audio/fondo.mp3: pieza acústica original incluida en el sitio.
