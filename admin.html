@@ -104,7 +104,7 @@ nav.tabs .sm{display:none}
     <button role="tab" data-v="seguimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0"/></svg><span class="lg">Seguimiento</span><span class="sm">Alertas</span> <span class="badge" id="segBadge" hidden>0</span></button>
     <button role="tab" data-v="invitados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 7M22 20c0-3-1.5-5-4-5.6"/></svg>Invitados</button>
     <button role="tab" data-v="envios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11l18-8-8 18-2-8z"/></svg>Envíos</button>
-    <button role="tab" data-v="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/></svg>Mesas</button>
+    <button role="tab" data-v="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/></svg>Mesas <span class="badge" id="mesaBadge" hidden>0</span></button>
     <button role="tab" data-v="evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Evento</button>
     <button role="tab" data-v="galeria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Galería</button>
   </nav>
@@ -216,28 +216,38 @@ nav.tabs .sm{display:none}
 .x{border:0;background:transparent;color:var(--suave);font-size:20px;width:36px;height:36px;border-radius:8px;cursor:pointer}
 .x:hover{background:var(--rubor2);color:var(--no)}
 .fila-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.fila-form>div{flex:1 1 140px}
+.grupo-p{border:1px solid var(--linea);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff}
+.grupo-p .gcab{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.grupo-p .gcab .nombre-ficha{margin-right:auto}
+.pers{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--linea);font-size:14px}
+.pers>span{flex:1 1 160px}
+.pers select,.grupo-p select{width:auto;min-width:150px;padding:7px 10px;font-size:14px}
+.mesa .lista-p{margin-top:4px;max-height:280px;overflow:auto}
 </style>
 <section id="v-mesas" hidden>
-  <div class="titulo-vista"><h2>Mesas y listados</h2>
+  <div class="titulo-vista"><h2>Mesas</h2>
     <button class="btn sec" id="bImpAsist">Imprimir asistentes</button>
     <button class="btn sec" id="bImpMesas">Imprimir por mesa</button>
-    <button class="btn sec" id="bXlsAsist">Excel de asistentes</button>
+    <button class="btn sec" id="bXlsAsist">Excel</button>
   </div>
-  <div class="grid2" style="margin-bottom:14px">
-    <form class="card fila-form" id="fMesa">
-      <div><label for="mNombre">Nueva mesa</label><input id="mNombre" maxlength="60" placeholder="Ej. Mesa de los padrinos" required></div>
-      <div style="flex:0 1 110px"><label for="mCap">Puestos</label><input id="mCap" type="number" min="1" max="60" value="10" required></div>
-      <button class="btn">Crear</button>
-    </form>
-    <form class="card fila-form" id="fMesas">
-      <div style="flex:0 1 110px"><label for="mCant">Crear varias</label><input id="mCant" type="number" min="1" max="80" value="10"></div>
-      <div style="flex:0 1 110px"><label for="mCap2">Puestos c/u</label><input id="mCap2" type="number" min="1" max="60" value="10"></div>
-      <button class="btn sec">Crear numeradas</button>
-    </form>
-  </div>
-  <div id="mResumen" class="cuenta-lista"></div>
+  <div id="mResumen" class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
+  <div class="card" id="pendMesa" style="margin-bottom:14px"></div>
   <div class="mesas" id="mesas"></div>
-  <div class="card" style="margin-top:14px"><h3>Sin mesa asignada</h3><div id="sinMesa"></div></div>
+  <details class="card" style="margin-top:14px">
+    <summary style="cursor:pointer;font-weight:500">Agregar mesas</summary>
+    <div class="grid2" style="margin-top:12px">
+      <form class="fila-form" id="fMesa">
+        <div><label for="mNombre">Nueva mesa</label><input id="mNombre" maxlength="60" placeholder="Ej. Mesa de los padrinos" required></div>
+        <div style="flex:0 1 100px"><label for="mCap">Puestos</label><input id="mCap" type="number" min="1" max="60" value="10" required></div>
+        <button class="btn">Crear</button>
+      </form>
+      <form class="fila-form" id="fMesas">
+        <div style="flex:0 1 100px"><label for="mCant">Cantidad</label><input id="mCant" type="number" min="1" max="80" value="5"></div>
+        <div style="flex:0 1 100px"><label for="mCap2">Puestos c/u</label><input id="mCap2" type="number" min="1" max="60" value="10"></div>
+        <button class="btn sec">Crear numeradas</button>
+      </form>
+    </div>
+  </details>
 </section>
 
 <!-- ============ Evento ============ -->
@@ -318,7 +328,7 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
     <div><label for="iTel">Teléfono / WhatsApp</label><input id="iTel" type="tel" maxlength="20" placeholder="3001234567"></div>
     <div><label for="iCat">Categoría</label><input id="iCat" list="cats" maxlength="40" value="General"><datalist id="cats"></datalist></div>
     <div><label for="iAcomp">Acompañantes autorizados</label><input id="iAcomp" type="number" min="0" max="20" value="0"></div>
-    <div><label for="iMesa">Mesa</label><select id="iMesa"></select></div>
+    <select id="iMesa" hidden aria-hidden="true"></select>
     <div class="ancho"><label>Personas invitadas (opcional · el invitado podrá corregir los nombres). La persona 1 es el titular; a los acompañantes con teléfono puedes avisarles desde Envíos.</label><div id="iSugeridos" style="display:grid;gap:6px"></div></div>
     <div class="ancho"><label for="iMsg">Mensaje personalizado (aparece en la invitación)</label><textarea id="iMsg" rows="3" maxlength="1000"></textarea></div>
     <div class="ancho"><label for="iNotas">Notas internas (solo las ven los novios)</label><textarea id="iNotas" rows="2" maxlength="1000"></textarea></div>
@@ -408,8 +418,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=17"></script>
-<script src="common.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="common.js?v=18"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -434,6 +444,11 @@ const TIPO = { adulto: 'Adulto', nino: 'Niño', bebe: 'Bebé' };
 const contarTipos = (lista) => { const c = { adulto: 0, nino: 0, bebe: 0, sin: 0 }; lista.forEach((i) => { if (i.estado !== 'confirmado') return; const t = i.tipos_asistentes || []; for (let k = 0; k < i.asistentes; k++) c[t[k] || 'sin']++; }); return c; };
 const textoTipos = (c) => [[c.adulto, 'adulto', 'adultos'], [c.nino, 'niño', 'niños'], [c.bebe, 'bebé', 'bebés'], [c.sin, 'sin dato', 'sin dato']].filter(([n]) => n).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(' · ');
 const personas = (i) => Array.from({ length: i.asistentes }, (_, k) => ({ nombre: (i.nombres_asistentes || [])[k] || '', tipo: (i.tipos_asistentes || [])[k] || '' }));
+const mesaDe = (i, k) => (i.estado === 'confirmado' && (i.mesas_asistentes || [])[k]) || null;
+const ocupacion = (mid) => invs.reduce((a, i) => a + (i.mesas_asistentes || []).filter((x) => x === mid).length, 0);
+const personasConf = () => { const out = []; invs.filter((i) => i.estado === 'confirmado').forEach((i) => { for (let k = 0; k < i.asistentes; k++) out.push({ i, k, nombre: (i.nombres_asistentes || [])[k] || (k === 0 ? i.nombre : `Acompañante ${k} de ${i.nombre}`), tipo: (i.tipos_asistentes || [])[k] || '', mesa: mesaDe(i, k) }); }); return out; };
+const porAsignar = () => personasConf().filter((p) => !p.mesa);
+const resumenMesas = (i) => { const n = {}; for (let k = 0; k < i.asistentes; k++) { const m = mesaDe(i, k); if (m) n[nombreMesa(m)] = (n[nombreMesa(m)] || 0) + 1; } return Object.entries(n).map(([m, c]) => i.asistentes > 1 ? `${m} (${c})` : m).join(', '); };
 const nombreMesa = (id) => mesas.find((m) => m.id === id)?.nombre || '';
 
 // ---------- autenticación ----------
@@ -604,13 +619,15 @@ function pAlertas() {
   $('alertas').querySelectorAll('[data-a=recAlerta]').forEach((a) => a.onclick = () => { const i = invs.find((x) => x.id === a.closest('[data-id]').dataset.id); marcarEnvio(i, true); });
 }
 function acompSinAvisar() { return acompanantesConTel().filter((a) => !a.avisado); }
-function totalAlertas() { return seguimiento().length + acompSinAvisar().length + pendientes().length; }
-function pintarSegBadge() { if (!ev) return; const n = totalAlertas(); $('segBadge').hidden = !n; $('segBadge').textContent = n; }
+function totalAlertas() { return seguimiento().length + acompSinAvisar().length + pendientes().length + porAsignar().length; }
+function pintarSegBadge() { if (!ev) return; const n = totalAlertas(); $('segBadge').hidden = !n; $('segBadge').textContent = n; const pa = porAsignar().length; $('mesaBadge').hidden = !pa; $('mesaBadge').textContent = pa; }
 function pSeguimiento() {
   $('diasAlerta').value = ev.dias_alerta || 3;
   const np = pendientes().length;
   $('segSol').innerHTML = np ? `<div class="aviso-sol"><b>${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" type="button" id="segVerSol">Revisar</button></div>` : '';
   if (np) $('segVerSol').onclick = () => $('bSol').click();
+  const nPa = porAsignar().length;
+  if (nPa) { $('segSol').insertAdjacentHTML('beforeend', `<div class="aviso-sol"><b>${nPa} ${nPa === 1 ? 'persona confirmada' : 'personas confirmadas'} sin mesa asignada</b><button class="btn peq" type="button" id="segVerMesas">Asignar mesas</button></div>`); $('segVerMesas').onclick = () => ir('mesas'); }
   pAlertas();
   const l = acompSinAvisar(), total = acompanantesConTel().length;
   $('segAcomp').innerHTML = `<div class="card" style="${l.length ? 'border-color:#e6c27a;background:#fffaf0' : ''}">
@@ -628,7 +645,7 @@ function pSeguimiento() {
 }
 function pResumen() {
   const nA = totalAlertas();
-  $('segBanner').innerHTML = nA ? `<div class="aviso-sol"><b>Tienes ${nA} ${nA === 1 ? 'alerta' : 'alertas'} de seguimiento: ${[[seguimiento().length, 'sin respuesta'], [acompSinAvisar().length, 'acompañantes sin avisar'], [pendientes().length, 'solicitudes de cupos']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(' · ')}</b><button class="btn peq" type="button" id="bIrSeg">Ver seguimiento</button></div>` : '';
+  $('segBanner').innerHTML = nA ? `<div class="aviso-sol"><b>Tienes ${nA} ${nA === 1 ? 'alerta' : 'alertas'} de seguimiento: ${[[seguimiento().length, 'sin respuesta'], [acompSinAvisar().length, 'acompañantes sin avisar'], [pendientes().length, 'solicitudes de cupos'], [porAsignar().length, 'personas sin mesa']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(' · ')}</b><button class="btn peq" type="button" id="bIrSeg">Ver seguimiento</button></div>` : '';
   if (nA) $('bIrSeg').onclick = () => ir('seguimiento');
   const np = pendientes().length;
   $('solBanner').innerHTML = np ? `<div class="aviso-sol"><b>Tienes ${np} ${np === 1 ? 'solicitud' : 'solicitudes'} de cupos adicionales por responder</b><button class="btn peq" id="bVerSol">Revisar</button></div>` : '';
@@ -676,7 +693,7 @@ function pInvitados() {
   $('cuentaLista').textContent = `${l.length} de ${invs.length} invitaciones · ${l.reduce((a, i) => a + i.acompanantes_max + 1, 0)} personas`;
   $('lista').innerHTML = l.length ? l.map((i) => `<article class="inv" data-id="${esc(i.id)}">
     <div class="cab"><button class="nombre-ficha" data-a="ficha" title="Abrir ficha">${esc(i.nombre)}</button>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
-    <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${i.telefono ? ' · ' + esc(i.telefono) : ''}${i.mesa_id ? ' · ' + esc(nombreMesa(i.mesa_id)) : ''}</div>
+    <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${i.telefono ? ' · ' + esc(i.telefono) : ''}${resumenMesas(i) ? ' · ' + esc(resumenMesas(i)) : ''}</div>
     ${i.estado !== 'confirmado' && (i.nombres_sugeridos || []).some(Boolean) ? `<div class="meta">Para: ${i.nombres_sugeridos.filter(Boolean).map(esc).join(', ')}</div>` : ''}
     <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
     ${i.estado === 'confirmado' ? `<div class="meta">${personas(i).map((p, k) => esc(p.nombre || (k === 0 ? 'Titular' : 'Acompañante ' + k)) + (p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : '')).join(', ')}</div>` : ''}
@@ -747,7 +764,7 @@ $('fInv').onsubmit = async (e) => {
   const estado = $('iEstado').value, acomp = Math.max(0, Math.min(20, parseInt($('iAcomp').value, 10) || 0));
   const fila = {
     nombre: $('iNombre').value.trim(), telefono: limpiarTel($('iTel').value), categoria: $('iCat').value.trim() || 'General',
-    acompanantes_max: acomp, mesa_id: $('iMesa').value || null, ...(() => { const l = leerSugeridos(); while (l.length && !l[l.length - 1].nombre && !l[l.length - 1].tel) l.pop(); return { nombres_sugeridos: l.map((x) => x.nombre), telefonos_sugeridos: l.map((x, k) => k ? limpiarTel(x.tel) || '' : '') }; })(), mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
+    acompanantes_max: acomp,  ...(() => { const l = leerSugeridos(); while (l.length && !l[l.length - 1].nombre && !l[l.length - 1].tel) l.pop(); return { nombres_sugeridos: l.map((x) => x.nombre), telefonos_sugeridos: l.map((x, k) => k ? limpiarTel(x.tel) || '' : '') }; })(), mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
     estado, asistentes: estado === 'confirmado' ? parseInt($('iAsis').value, 10) || 1 : 0,
     nombres_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp input')].map((x) => x.value.trim()) : [],
     tipos_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp select')].map((x) => x.value) : []
@@ -798,7 +815,7 @@ function pFicha() {
       <div><span>Teléfono</span><b>${esc(i.telefono || 'Sin teléfono')}</b></div>
       <div><span>Categoría</span><b>${esc(i.categoria)}</b></div>
       <div><span>Cupos</span><b>${i.acompanantes_max + 1}</b></div>
-      <div><span>Mesa</span><b>${esc(nombreMesa(i.mesa_id) || 'Sin mesa')}</b></div>
+      <div><span>Mesa</span><b>${esc(resumenMesas(i) || (i.estado === 'confirmado' ? 'Por asignar' : 'Sin mesa'))}</b></div>
     </div>
     ${confirmados ? `<p style="margin:10px 0 0;font-size:14px"><span class="ph">Asisten:</span> ${confirmados}</p>` : ''}
     ${i.restricciones ? `<p style="margin:6px 0 0;font-size:14px"><span class="ph">Restricciones:</span> ${esc(i.restricciones)}</p>` : ''}
@@ -936,7 +953,7 @@ $('impOk').onclick = async () => {
 function filasExport(lista) {
   return lista.map((i) => ({
     'Nombre': i.nombre, 'Teléfono': i.telefono || '', 'Categoría': i.categoria, 'Acompañantes autorizados': i.acompanantes_max, 'Cupos totales': i.acompanantes_max + 1,
-    'Estado': ESTADO[i.estado], 'Asistentes confirmados': i.asistentes, 'Adultos': contarTipos([i]).adulto, 'Niños': contarTipos([i]).nino, 'Bebés': contarTipos([i]).bebe, 'Nombres de asistentes': personas(i).map((p) => (p.nombre || '—') + (p.tipo ? ` (${TIPO[p.tipo].toLowerCase()})` : '')).join(', '), 'Mesa': nombreMesa(i.mesa_id),
+    'Estado': ESTADO[i.estado], 'Asistentes confirmados': i.asistentes, 'Adultos': contarTipos([i]).adulto, 'Niños': contarTipos([i]).nino, 'Bebés': contarTipos([i]).bebe, 'Nombres de asistentes': personas(i).map((p) => (p.nombre || '—') + (p.tipo ? ` (${TIPO[p.tipo].toLowerCase()})` : '')).join(', '), 'Mesa': resumenMesas(i),
     'Nombres prediligenciados': (i.nombres_sugeridos || []).filter(Boolean).join(', '), 'Mensaje personalizado': i.mensaje_personalizado, 'Mensaje del invitado': i.mensaje_invitado, 'Restricciones alimentarias': i.restricciones, 'Notas': i.notas,
     'Aperturas': i.aperturas, 'Primera apertura': B.fechaHora(i.primera_apertura), 'Última apertura': B.fechaHora(i.ultima_apertura),
     'Fecha de respuesta': B.fechaHora(i.respondido_en), 'Respondió': i.respuesta_origen === 'admin' ? 'Registrado por los novios' : i.respuesta_origen ? 'Invitado' : '',
@@ -1033,49 +1050,64 @@ $('bGuardarPl').onclick = async () => {
 };
 
 // ---------- Mesas ----------
+function opcionesMesa(sel, necesita = 1) {
+  return mesas.map((m) => { const libre = m.capacidad - ocupacion(m.id) + (sel === m.id ? 1 : 0); return `<option value="${esc(m.id)}" ${sel === m.id ? 'selected' : ''} ${libre < necesita && sel !== m.id ? 'disabled' : ''}>${esc(m.nombre)} · ${Math.max(0, libre - (sel === m.id ? 1 : 0))} libres</option>`; }).join('');
+}
 function pMesas() {
-  const totalPuestos = mesas.reduce((a, m) => a + m.capacidad, 0), asign = invs.filter((i) => i.mesa_id).reduce((a, i) => a + puestos(i), 0);
-  $('mResumen').textContent = `${mesas.length} mesas · ${totalPuestos} puestos · ${asign} ocupados o reservados`;
-  const libres = invs.filter((i) => !i.mesa_id && i.estado !== 'rechazado');
+  const ps = personasConf(), pend = ps.filter((p) => !p.mesa), tot = mesas.reduce((a, m) => a + m.capacidad, 0), asig = ps.length - pend.length;
+  const kp = (cls, n, l) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  $('mResumen').innerHTML = kp('', mesas.length, 'Mesas') + kp('', tot, 'Puestos') + kp('ok', asig, 'Personas ubicadas') + kp(pend.length ? 'pen' : 'ok', pend.length, 'Por asignar') + kp('oro', Math.max(0, tot - asig), 'Puestos libres');
+  // Pendientes por asignar, agrupados por invitación
+  const grupos = {}; pend.forEach((p) => (grupos[p.i.id] ||= []).push(p));
+  $('pendMesa').style.cssText = pend.length ? 'margin-bottom:14px;border-color:#e6c27a;background:#fffaf0' : 'margin-bottom:14px';
+  $('pendMesa').innerHTML = `<h3 style="margin:0">${pend.length ? `${pend.length} ${pend.length === 1 ? 'persona confirmada por asignar' : 'personas confirmadas por asignar'}` : 'Todas las personas confirmadas tienen mesa'}</h3>
+    <p class="ph" style="margin:4px 0 0">${pend.length ? 'Cuando alguien confirma aparece aquí. Asigna a cada persona o a toda la invitación de una vez.' : ps.length ? 'Cuando alguien más confirme, aparecerá aquí.' : 'Aún no hay confirmaciones.'}</p>
+    ${Object.values(grupos).map((g) => { const i = g[0].i; return `<div class="grupo-p" data-id="${esc(i.id)}">
+      <div class="gcab"><button class="nombre-ficha" type="button" data-ficha="${esc(i.id)}">${esc(i.nombre)}</button>${g.length > 1 && mesas.length ? `<select data-todos aria-label="Asignar toda la invitación"><option value="">Todos a…</option>${opcionesMesa(null, g.length)}</select>` : ''}</div>
+      ${g.map((p) => `<div class="pers" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''}</span>${mesas.length ? `<select data-mesa aria-label="Mesa para ${esc(p.nombre)}"><option value="">Asignar mesa…</option>${opcionesMesa(null)}</select>` : '<span class="ph">Crea una mesa primero</span>'}</div>`).join('')}</div>`; }).join('')}`;
+  // Mesas
   $('mesas').innerHTML = mesas.length ? mesas.map((m) => {
-    const miembros = invs.filter((i) => i.mesa_id === m.id), oc = miembros.reduce((a, i) => a + puestos(i), 0), resto = m.capacidad - oc;
-    const opciones = libres.filter((i) => puestos(i) <= resto);
+    const mi = ps.filter((p) => p.mesa === m.id), oc = mi.length;
     return `<div class="mesa" data-id="${esc(m.id)}"><div class="cab"><h3>${esc(m.nombre)}</h3><span class="num">${oc}/${m.capacidad}</span>
-      <button class="x" data-a="editar" aria-label="Editar mesa" title="Editar">✎</button><button class="x" data-a="borrar" aria-label="Eliminar mesa" title="Eliminar">×</button></div>
+      <button class="x" data-a="editar" aria-label="Editar ${esc(m.nombre)}" title="Cambiar nombre o puestos">✎</button><button class="x" data-a="borrar" aria-label="Eliminar ${esc(m.nombre)}" title="Eliminar">×</button></div>
       <div class="ocup ${oc >= m.capacidad ? 'lleno' : ''}"><i style="width:${Math.min(100, oc / m.capacidad * 100)}%"></i></div>
-      ${miembros.map((i) => `<div class="miembro"><span>${esc(i.nombre)} <span class="chip ${i.estado}">${puestos(i)}</span></span><button class="x" data-a="quitar" data-inv="${esc(i.id)}" aria-label="Quitar de la mesa">×</button></div>`).join('')}
-      ${resto > 0 && opciones.length ? `<select data-a="agregar" style="margin-top:8px" aria-label="Agregar a ${esc(m.nombre)}"><option value="">+ Agregar invitación (${resto} libres)</option>${opciones.map((i) => `<option value="${esc(i.id)}">${esc(i.nombre)} · ${puestos(i)}</option>`).join('')}</select>` : ''}
-    </div>`;
-  }).join('') : '<p class="vacio">Crea las mesas del salón para empezar a distribuir a tus invitados.</p>';
-  $('sinMesa').innerHTML = libres.length ? libres.map((i) => `<div class="miembro"><span>${esc(i.nombre)} <span class="chip ${i.estado}">${ESTADO[i.estado]} · ${puestos(i)}</span></span>
-    ${mesas.length ? `<select data-inv="${esc(i.id)}" style="width:auto;max-width:180px" aria-label="Mesa para ${esc(i.nombre)}"><option value="">Asignar mesa…</option>${mesas.map((m) => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('')}</select>` : ''}</div>`).join('')
-    : '<p class="vacio">Todas las invitaciones activas tienen mesa.</p>';
+      <div class="lista-p">${mi.length ? mi.map((p) => `<div class="miembro" data-inv="${esc(p.i.id)}" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''}<br><span class="ph" style="font-size:12px">${esc(p.i.nombre)}</span></span>
+        <select data-mover aria-label="Mover a otra mesa" style="width:auto;max-width:120px;padding:5px 6px;font-size:13px">${opcionesMesa(m.id)}</select><button class="x" data-a="quitar" aria-label="Quitar de la mesa" title="Quitar">×</button></div>`).join('') : `<p class="ph" style="margin:6px 0">${m.capacidad} puestos libres</p>`}</div></div>`;
+  }).join('') : '<p class="vacio">No hay mesas. Créalas en "Agregar mesas".</p>';
+  document.querySelectorAll('#v-mesas [data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
 }
-async function asignar(invId, mesaId) {
-  const { data, error } = await sb.from('invitados').update({ mesa_id: mesaId }).eq('id', invId).select().single();
+async function asignarPersonas(invId, ks, mesaId) {
+  const i = invs.find((x) => x.id === invId); if (!i) return;
+  const arr = Array.from({ length: i.asistentes }, (_, k) => (i.mesas_asistentes || [])[k] || null);
+  ks.forEach((k) => { arr[k] = mesaId; });
+  const { data, error } = await sb.from('invitados').update({ mesas_asistentes: arr }).eq('id', invId).select().single();
   if (error) { fallo(error); pMesas(); return; }
-  invs = invs.map((x) => x.id === invId ? data : x); pMesas();
+  invs = invs.map((x) => x.id === invId ? data : x); pintar();
 }
-$('mesas').onchange = (e) => { const s = e.target.closest('select[data-a=agregar]'); if (s && s.value) asignar(s.value, s.closest('.mesa').dataset.id); };
-$('sinMesa').onchange = (e) => { const s = e.target.closest('select[data-inv]'); if (s && s.value) asignar(s.dataset.inv, s.value); };
+$('v-mesas').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.matches('select[data-mesa]') && t.value) { const g = t.closest('.grupo-p'); asignarPersonas(g.dataset.id, [+t.closest('.pers').dataset.k], t.value); }
+  if (t.matches('select[data-todos]') && t.value) { const g = t.closest('.grupo-p'); asignarPersonas(g.dataset.id, [...g.querySelectorAll('.pers')].map((x) => +x.dataset.k), t.value); }
+  if (t.matches('select[data-mover]')) { const f = t.closest('.miembro'); if (t.value !== f.closest('.mesa').dataset.id) asignarPersonas(f.dataset.inv, [+f.dataset.k], t.value); }
+});
 $('mesas').onclick = async (e) => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const m = mesas.find((x) => x.id === b.closest('.mesa').dataset.id);
-  if (b.dataset.a === 'quitar') asignar(b.dataset.inv, null);
-  if (b.dataset.a === 'borrar' && await confirmar('Eliminar mesa', `Se eliminará "${m.nombre}". Sus invitados quedarán sin mesa.`, 'Eliminar')) {
+  if (b.dataset.a === 'quitar') { const f = b.closest('.miembro'); asignarPersonas(f.dataset.inv, [+f.dataset.k], null); }
+  if (b.dataset.a === 'borrar' && await confirmar('Eliminar mesa', `Se eliminará "${m.nombre}". Las personas sentadas ahí quedarán por asignar.`, 'Eliminar')) {
     const { error } = await sb.from('mesas').delete().eq('id', m.id); if (error) return fallo(error);
-    mesas = mesas.filter((x) => x.id !== m.id); invs.forEach((i) => { if (i.mesa_id === m.id) i.mesa_id = null; }); pMesas();
+    await cargar(); toast('Mesa eliminada');
   }
   if (b.dataset.a === 'editar') {
     const card = b.closest('.mesa');
-    card.querySelector('.cab').innerHTML = `<form class="fila-form" style="width:100%"><div><input value="${esc(m.nombre)}" maxlength="60" required aria-label="Nombre"></div><div style="flex:0 1 80px"><input type="number" min="1" max="60" value="${m.capacidad}" aria-label="Puestos"></div><button class="btn peq">Guardar</button></form>`;
+    card.querySelector('.cab').innerHTML = `<form class="fila-form" style="width:100%"><div><label class="ph">Nombre</label><input value="${esc(m.nombre)}" maxlength="60" required aria-label="Nombre"></div><div style="flex:0 1 80px"><label class="ph">Puestos</label><input type="number" min="1" max="60" value="${m.capacidad}" aria-label="Puestos"></div><button class="btn peq">Guardar</button><button type="button" class="btn sec peq" data-a="cancelarEd">Cancelar</button></form>`;
     const f = card.querySelector('form'); f.querySelector('input').focus();
+    f.querySelector('[data-a=cancelarEd]').onclick = (ev3) => { ev3.stopPropagation(); pMesas(); };
     f.onsubmit = async (ev2) => {
-      ev2.preventDefault(); const [n, c] = f.querySelectorAll('input');
-      const ocup = invs.filter((i) => i.mesa_id === m.id).reduce((a, i) => a + puestos(i), 0);
-      if (+c.value < ocup) { toast(`La mesa ya tiene ${ocup} puestos ocupados.`, true); return; }
+      ev2.preventDefault(); const [n, c] = f.querySelectorAll('input'), oc = ocupacion(m.id);
+      if (+c.value < oc) { toast(`La mesa ya tiene ${oc} personas. Muévelas antes de reducir los puestos.`, true); return; }
       const { data, error } = await sb.from('mesas').update({ nombre: n.value.trim(), capacidad: +c.value }).eq('id', m.id).select().single();
-      if (error) return fallo(error); mesas = mesas.map((x) => x.id === m.id ? data : x); pMesas();
+      if (error) return fallo(error); mesas = mesas.map((x) => x.id === m.id ? data : x); pMesas(); toast('Mesa actualizada');
     };
   }
 };
@@ -1086,7 +1118,7 @@ $('fMesa').onsubmit = async (e) => {
 };
 $('fMesas').onsubmit = async (e) => {
   e.preventDefault();
-  const n = Math.min(80, +$('mCant').value || 0), cap = +$('mCap2').value || 10, base = mesas.length;
+  const n = Math.min(80, +$('mCant').value || 0), cap = +$('mCap2').value || 10, base = Math.max(mesas.length, ...mesas.map((m) => +(m.nombre.match(/^Mesa (\d+)$/) || [0, 0])[1]));
   const filas = Array.from({ length: n }, (_, k) => ({ nombre: `Mesa ${base + k + 1}`, capacidad: cap, orden: base + k + 1 }));
   const { data, error } = await sb.from('mesas').insert(filas).select(); if (error) return fallo(error);
   mesas.push(...data); pMesas(); toast(`${data.length} mesas creadas`);
@@ -1094,7 +1126,7 @@ $('fMesas').onsubmit = async (e) => {
 function asistentesPlano() {
   const out = [];
   invs.filter((i) => i.estado === 'confirmado').forEach((i) => {
-    for (let k = 0; k < i.asistentes; k++) out.push({ persona: i.nombres_asistentes[k] || (k === 0 ? i.nombre : `Acompañante de ${i.nombre}`), tipo: TIPO[(i.tipos_asistentes || [])[k]] || '', invitacion: i.nombre, categoria: i.categoria, mesa: nombreMesa(i.mesa_id), restricciones: k === 0 ? i.restricciones : '' });
+    for (let k = 0; k < i.asistentes; k++) out.push({ persona: i.nombres_asistentes[k] || (k === 0 ? i.nombre : `Acompañante de ${i.nombre}`), tipo: TIPO[(i.tipos_asistentes || [])[k]] || '', invitacion: i.nombre, categoria: i.categoria, mesa: nombreMesa(mesaDe(i, k)) || 'Por asignar', restricciones: k === 0 ? i.restricciones : '' });
   });
   return out.sort((a, b) => a.persona.localeCompare(b.persona, 'es'));
 }
@@ -1105,14 +1137,16 @@ $('bImpAsist').onclick = () => {
   imprimir(cabImp('Lista de asistentes') + `<p>${l.length} personas confirmadas · ${textoTipos(contarTipos(invs))}</p><table><thead><tr><th>#</th><th>Persona</th><th>Tipo</th><th>Invitación</th><th>Mesa</th><th>Restricciones</th></tr></thead><tbody>${l.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.persona)}</td><td>${esc(p.tipo)}</td><td>${esc(p.invitacion)}</td><td>${esc(p.mesa)}</td><td>${esc(p.restricciones)}</td></tr>`).join('')}</tbody></table>`);
 };
 $('bImpMesas').onclick = () => {
-  const bloques = mesas.map((m) => { const mi = invs.filter((i) => i.mesa_id === m.id && i.estado !== 'rechazado');
-    return `<div class="mesa-p"><h2>${esc(m.nombre)} (${mi.reduce((a, i) => a + puestos(i), 0)}/${m.capacidad})</h2><table><tbody>${mi.map((i) => `<tr><td>${esc(i.nombre)}</td><td>${ESTADO[i.estado]}</td><td>${puestos(i)}</td><td>${esc(i.nombres_asistentes.join(', '))}</td></tr>`).join('') || '<tr><td>Sin invitados</td></tr>'}</tbody></table></div>`; }).join('');
-  imprimir(cabImp('Distribución de mesas') + bloques);
+  const ps = personasConf();
+  const bloques = mesas.map((m) => { const mi = ps.filter((p) => p.mesa === m.id);
+    return `<div class="mesa-p"><h2>${esc(m.nombre)} (${mi.length}/${m.capacidad})</h2><table><tbody>${mi.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.nombre)}</td><td>${esc(TIPO[p.tipo] || '')}</td><td>${esc(p.i.nombre)}</td></tr>`).join('') || '<tr><td>Sin personas asignadas</td></tr>'}</tbody></table></div>`; }).join('');
+  const pend = ps.filter((p) => !p.mesa);
+  imprimir(cabImp('Distribución de mesas') + bloques + (pend.length ? `<div class="mesa-p"><h2>Por asignar (${pend.length})</h2><table><tbody>${pend.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.i.nombre)}</td></tr>`).join('')}</tbody></table></div>` : ''));
 };
 $('bXlsAsist').onclick = () => {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(asistentesPlano().map((p, k) => ({ '#': k + 1, 'Persona': p.persona, 'Tipo': p.tipo, 'Invitación': p.invitacion, 'Categoría': p.categoria, 'Mesa': p.mesa, 'Restricciones': p.restricciones }))), 'Asistentes');
-  const porMesa = []; mesas.forEach((m) => invs.filter((i) => i.mesa_id === m.id && i.estado !== 'rechazado').forEach((i) => porMesa.push({ 'Mesa': m.nombre, 'Invitación': i.nombre, 'Estado': ESTADO[i.estado], 'Puestos': puestos(i), 'Asistentes': i.nombres_asistentes.join(', ') })));
+  const porMesa = personasConf().sort((a, b) => (nombreMesa(a.mesa) || 'zzz').localeCompare(nombreMesa(b.mesa) || 'zzz', 'es', { numeric: true })).map((p) => ({ 'Mesa': nombreMesa(p.mesa) || 'Por asignar', 'Persona': p.nombre, 'Tipo': TIPO[p.tipo] || '', 'Invitación': p.i.nombre }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(porMesa.length ? porMesa : [{ 'Mesa': '', 'Invitación': '' }]), 'Por mesa');
   XLSX.writeFile(wb, `asistentes-${hoyTxt()}.xlsx`);
 };

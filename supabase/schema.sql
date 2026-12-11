@@ -732,3 +732,86 @@ where id = 'fotos';
 alter table public.evento add column if not exists musica_activa boolean not null default true;
 -- evento_publico() incluye además 'musica_activa' (ver migración musica_activa).
 -- Sin canción subida se usa audio/fondo.mp3: pieza acústica original incluida en el sitio.
+
+-- =====================================================================
+--  Mesas por persona: cada asistente confirmado se asigna a una mesa
+-- =====================================================================
+alter table public.invitados add column if not exists mesas_asistentes jsonb not null default '[]'::jsonb;
+alter table public.invitados drop constraint if exists mesas_asistentes_validos;
+alter table public.invitados add constraint mesas_asistentes_validos check (jsonb_typeof(mesas_asistentes) = 'array' and jsonb_array_length(mesas_asistentes) <= 21);
+
+-- Pasa asignaciones antiguas por invitación a cada persona confirmada
+update public.invitados set mesas_asistentes = (select jsonb_agg(to_jsonb(s.m)) from (select mesa_id::text as m from generate_series(1, asistentes)) s)
+ where mesa_id is not null and estado = 'confirmado' and jsonb_array_length(mesas_asistentes) = 0;
+
+create or replace function public.validar_mesas_asistentes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_m text; v_cap int; v_usados int; v_nuevos int;
+begin
+  -- Solo personas confirmadas tienen mesa; se ajusta al número de asistentes
+  if new.estado <> 'confirmado' then
+    new.mesas_asistentes := '[]'::jsonb;
+  elsif jsonb_array_length(new.mesas_asistentes) > new.asistentes then
+    select coalesce(jsonb_agg(x order by n), '[]'::jsonb) into new.mesas_asistentes
+      from jsonb_array_elements(new.mesas_asistentes) with ordinality t(x, n) where n <= new.asistentes;
+  end if;
+  if tg_op = 'INSERT' or new.mesas_asistentes is distinct from old.mesas_asistentes then
+    for v_m in select distinct x from jsonb_array_elements_text(new.mesas_asistentes) t(x) where x is not null and x <> '' loop
+      select capacidad into v_cap from mesas where id::text = v_m;
+      if v_cap is null then raise exception 'MESA_NO_EXISTE'; end if;
+      select count(*) into v_usados from invitados i, jsonb_array_elements_text(i.mesas_asistentes) e(x) where i.id <> new.id and e.x = v_m;
+      select count(*) into v_nuevos from jsonb_array_elements_text(new.mesas_asistentes) e(x) where e.x = v_m;
+      if v_usados + v_nuevos > v_cap then raise exception 'MESA_LLENA' using hint = greatest(v_cap - v_usados, 0)::text; end if;
+    end loop;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.validar_mesas_asistentes() from public, anon, authenticated;
+drop trigger if exists trg_mesas_asistentes on public.invitados;
+create trigger trg_mesas_asistentes before insert or update on public.invitados
+  for each row execute function public.validar_mesas_asistentes();
+
+-- Al eliminar una mesa, sus personas quedan por asignar
+create or replace function public.liberar_mesa()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update invitados set mesas_asistentes = (select coalesce(jsonb_agg(case when x = to_jsonb(old.id::text) then 'null'::jsonb else x end order by n), '[]'::jsonb)
+                                            from jsonb_array_elements(mesas_asistentes) with ordinality t(x, n))
+   where mesas_asistentes @> jsonb_build_array(old.id::text);
+  return old;
+end $$;
+revoke execute on function public.liberar_mesa() from public, anon, authenticated;
+drop trigger if exists trg_liberar_mesa on public.mesas;
+create trigger trg_liberar_mesa before delete on public.mesas for each row execute function public.liberar_mesa();
+
+-- La mesa que ve el invitado: la de quien confirma (o la de la invitación si es antigua)
+create or replace function public.ver_invitacion(p_token text, p_registrar boolean default true)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v invitados;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{16,64}$' then return null; end if;
+  select * into v from invitados where token = p_token;
+  if not found then return null; end if;
+  if p_registrar then
+    update invitados set aperturas = aperturas + 1,
+           primera_apertura = coalesce(primera_apertura, now()), ultima_apertura = now()
+     where id = v.id;
+  end if;
+  return jsonb_build_object(
+    'evento', public.evento_publico(),
+    'invitado', jsonb_build_object(
+      'nombre', v.nombre, 'acompanantes_max', v.acompanantes_max,
+      'mensaje', v.mensaje_personalizado, 'estado', v.estado, 'asistentes', v.asistentes,
+      'nombres_asistentes', v.nombres_asistentes, 'tipos_asistentes', v.tipos_asistentes,
+      'nombres_sugeridos', v.nombres_sugeridos,
+      'mensaje_invitado', v.mensaje_invitado,
+      'restricciones', v.restricciones, 'respondido_en', v.respondido_en,
+      'mesa', case when v.estado = 'confirmado' then coalesce(
+                 (select string_agg(distinct m.nombre, ', ') from jsonb_array_elements_text(v.mesas_asistentes) e(x) join mesas m on m.id::text = e.x),
+                 (select nombre from mesas where id = v.mesa_id)) end
+    ),
+    'solicitud', (select jsonb_build_object('cantidad', s.cantidad, 'motivo', s.motivo, 'estado', s.estado, 'aprobados', s.aprobados,
+                    'respuesta', s.respuesta, 'creado_en', s.creado_en, 'resuelto_en', s.resuelto_en)
+                  from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
+                  order by s.creado_en desc limit 1));
+end $$;
