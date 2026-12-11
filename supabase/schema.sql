@@ -815,3 +815,29 @@ begin
                   from solicitudes_cupos s where s.invitado_id = v.id and s.estado <> 'cancelada'
                   order by s.creado_en desc limit 1));
 end $$;
+
+-- =====================================================================
+--  Plano del salón: posición, forma y mesa principal
+-- =====================================================================
+alter table public.mesas add column if not exists pos_x numeric check (pos_x is null or (pos_x >= 0 and pos_x <= 100));
+alter table public.mesas add column if not exists pos_y numeric check (pos_y is null or (pos_y >= 0 and pos_y <= 100));
+alter table public.mesas add column if not exists forma text not null default 'redonda' check (forma in ('redonda','rectangular'));
+alter table public.mesas add column if not exists principal boolean not null default false;
+alter table public.evento add column if not exists plano_elementos jsonb not null default '[]'::jsonb;
+alter table public.evento drop constraint if exists plano_elementos_validos;
+alter table public.evento add constraint plano_elementos_validos check (jsonb_typeof(plano_elementos) = 'array' and jsonb_array_length(plano_elementos) <= 30);
+
+-- Intercambia la ubicación de dos mesas en una sola operación (las personas siguen en su mesa)
+create or replace function public.intercambiar_mesas(p_a uuid, p_b uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare a mesas; b mesas;
+begin
+  if not public.es_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  select * into a from mesas where id = p_a for update;
+  select * into b from mesas where id = p_b for update;
+  if a.id is null or b.id is null then raise exception 'MESA_NO_EXISTE'; end if;
+  update mesas set pos_x = b.pos_x, pos_y = b.pos_y, orden = b.orden where id = a.id;
+  update mesas set pos_x = a.pos_x, pos_y = a.pos_y, orden = a.orden where id = b.id;
+end $$;
+revoke execute on function public.intercambiar_mesas(uuid, uuid) from public, anon;
+grant execute on function public.intercambiar_mesas(uuid, uuid) to authenticated;

@@ -223,6 +223,24 @@ nav.tabs .sm{display:none}
 .pers>span{flex:1 1 160px}
 .pers select,.grupo-p select{width:auto;min-width:150px;padding:7px 10px;font-size:14px}
 .mesa .lista-p{margin-top:4px;max-height:280px;overflow:auto}
+.plano-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.plano-barra select{width:auto;padding:7px 10px;font-size:14px}
+.salon{position:relative;width:100%;aspect-ratio:4/3;background-color:#f3efe4;background-image:linear-gradient(rgba(63,74,43,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(63,74,43,.06) 1px,transparent 1px);background-size:5% 6.667%;border:2px solid var(--linea);border-radius:16px;overflow:hidden;user-select:none;-webkit-user-select:none}
+@media(max-width:600px){.salon{aspect-ratio:3/4;background-size:6.667% 5%}}
+.salon .t,.salon .el{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;text-align:center;touch-action:none;cursor:grab;line-height:1.1;padding:2px}
+.salon .t{background:#fff;border:2px solid var(--vino2);color:var(--vino);box-shadow:0 6px 14px -8px rgba(0,0,0,.35);border-radius:50%;aspect-ratio:1;z-index:2;overflow:hidden;width:calc(var(--w) * 1%);height:auto}
+.salon .t.rect{height:calc(var(--h) * 1%)}
+@media(max-width:600px){.salon .t{width:calc(var(--w) * 1.45%)}.salon .t.rect{height:calc(var(--h) * 1.1%)}.salon .t b{font-size:9px}.salon .t span{font-size:8px}}
+.salon .t.rect{border-radius:10px;aspect-ratio:auto}
+.salon .t.principal{border-color:var(--oro);border-width:3px;background:#fffdf5}
+.salon .t.llena{background:var(--vino2);color:#fff}
+.salon .t.sel,.salon .el.sel{outline:3px solid var(--oro);outline-offset:3px}
+.salon .t.destino{outline:3px dashed var(--oro);outline-offset:4px;transform:translate(-50%,-50%) scale(1.08)}
+.salon .t.arrastrando,.salon .el.arrastrando{cursor:grabbing;z-index:5;opacity:.9}
+.salon .t b{font-weight:600;font-size:clamp(9px,1.25vw,14px);display:block;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.salon .t span{font-size:clamp(8px,1vw,12px);opacity:.85}
+.salon .el{z-index:1;background:rgba(230,217,184,.55);border:1.5px dashed var(--oro);color:var(--vino);border-radius:10px;font-size:clamp(9px,1.1vw,13px);font-weight:500}
+.salon .el.pista{background:repeating-linear-gradient(45deg,rgba(230,217,184,.65) 0 10px,rgba(246,241,231,.65) 10px 20px)}
+#detMesa .card{margin-top:12px}
 </style>
 <section id="v-mesas" hidden>
   <div class="titulo-vista"><h2>Mesas</h2>
@@ -232,6 +250,17 @@ nav.tabs .sm{display:none}
   </div>
   <div id="mResumen" class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"></div>
   <div class="card" id="pendMesa" style="margin-bottom:14px"></div>
+  <div class="subtabs" id="vistaMesas"><button type="button" data-vm="plano">Plano del salón</button><button type="button" data-vm="lista">Lista de mesas</button></div>
+  <div id="planoBox">
+    <div class="plano-barra">
+      <select id="addElem" aria-label="Agregar elemento al plano"><option value="">+ Agregar al plano…</option><option value="pista">Pista de baile</option><option value="tarima">Tarima / música</option><option value="entrada">Entrada</option><option value="regalos">Mesa de regalos</option><option value="bar">Bar</option><option value="banos">Baños</option><option value="otro">Otro…</option></select>
+      <button type="button" class="btn sec peq" id="bAuto">Ordenar automáticamente</button>
+      <button type="button" class="btn sec peq" id="bImpPlano">Imprimir plano</button>
+    </div>
+    <div class="salon" id="salon" aria-label="Plano del salón"></div>
+    <p class="ph" style="margin:8px 0 0">Arrastra las mesas y elementos a su lugar. <b>Suelta una mesa sobre otra para intercambiarlas</b>: cada una conserva sus personas. Toca una mesa para ver quiénes están y editarla.</p>
+    <div id="detMesa"></div>
+  </div>
   <div class="mesas" id="mesas"></div>
   <details class="card" style="margin-top:14px">
     <summary style="cursor:pointer;font-weight:500">Agregar mesas</summary>
@@ -411,6 +440,7 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
   #imprimir h1{font-size:24px;color:#000;margin-bottom:4px}#imprimir h2{font-size:18px;color:#000;margin:16px 0 4px;break-after:avoid}
   #imprimir table{width:100%;border-collapse:collapse;margin-bottom:8px}#imprimir td,#imprimir th{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left}
   #imprimir .mesa-p{break-inside:avoid}
+  #imprimir .salon{aspect-ratio:4/3;max-height:85vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 <div id="imprimir"></div>
@@ -418,8 +448,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=18"></script>
-<script src="common.js?v=18"></script>
+<script src="config.js?v=19"></script>
+<script src="common.js?v=19"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -1075,7 +1105,132 @@ function pMesas() {
         <select data-mover aria-label="Mover a otra mesa" style="width:auto;max-width:120px;padding:5px 6px;font-size:13px">${opcionesMesa(m.id)}</select><button class="x" data-a="quitar" aria-label="Quitar de la mesa" title="Quitar">×</button></div>`).join('') : `<p class="ph" style="margin:6px 0">${m.capacidad} puestos libres</p>`}</div></div>`;
   }).join('') : '<p class="vacio">No hay mesas. Créalas en "Agregar mesas".</p>';
   document.querySelectorAll('#v-mesas [data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
+  pPlano();
 }
+// ---------- Plano del salón ----------
+let vistaMesa = (() => { try { return localStorage.getItem('vistaMesas') || 'plano'; } catch { return 'plano'; } })();
+let selPlano = null;  // {t:'m', id} o {t:'e', i}
+const ELEM = { pista: ['Pista de baile', 26, 14], tarima: ['Tarima / música', 20, 9], entrada: ['Entrada', 12, 6], regalos: ['Mesa de regalos', 12, 7], bar: ['Bar', 14, 8], banos: ['Baños', 10, 8], otro: ['Elemento', 12, 8] };
+function tamMesa(m) { const b = Math.min(16, 6.5 + m.capacidad * 0.45); return m.forma === 'rectangular' ? { w: Math.min(40, b * 1.2 + m.capacidad * 1.1), h: b * 0.75 } : { w: b, h: null }; }
+function posAuto(lista) {
+  const pr = lista.filter((m) => m.principal), resto = lista.filter((m) => !m.principal);
+  const out = {}; pr.forEach((m, k) => { out[m.id] = [50 + (k - (pr.length - 1) / 2) * 30, 13]; });
+  const col = Math.max(3, Math.ceil(Math.sqrt(resto.length * 1.4)));
+  resto.forEach((m, k) => { const f = Math.floor(k / col), c = k % col, n = Math.min(col, resto.length - f * col); out[m.id] = [50 + (c - (n - 1) / 2) * (84 / col), 32 + f * Math.min(17, 42 / Math.max(1, Math.ceil(resto.length / col) - 1 || 1))]; });
+  return out;
+}
+function pPlano() {
+  document.querySelectorAll('#vistaMesas button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.vm === vistaMesa));
+  $('planoBox').hidden = vistaMesa !== 'plano'; $('mesas').hidden = vistaMesa === 'plano';
+  if (vistaMesa !== 'plano') return;
+  const sinPos = mesas.filter((m) => m.pos_x == null || m.pos_y == null), auto = sinPos.length ? posAuto(mesas) : {};
+  const ps = personasConf();
+  const html = mesas.map((m) => {
+    const [x, y] = m.pos_x != null && m.pos_y != null ? [+m.pos_x, +m.pos_y] : auto[m.id], oc = ps.filter((p) => p.mesa === m.id).length, t = tamMesa(m);
+    return `<div class="t ${m.forma === 'rectangular' ? 'rect' : ''} ${m.principal ? 'principal' : ''} ${oc >= m.capacidad ? 'llena' : ''} ${selPlano?.t === 'm' && selPlano.id === m.id ? 'sel' : ''}" data-m="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(m.nombre)}, ${oc} de ${m.capacidad}"
+      style="left:${x}%;top:${y}%;--w:${t.w.toFixed(2)};${t.h ? `--h:${(t.h * 100 / 75).toFixed(2)};` : ''}"><div><b>${esc(m.nombre)}</b><span>${oc}/${m.capacidad}</span></div></div>`;
+  }).join('') + (ev.plano_elementos || []).map((e, i) => { const d = ELEM[e.tipo] || ELEM.otro;
+    return `<div class="el ${e.tipo === 'pista' ? 'pista' : ''} ${selPlano?.t === 'e' && selPlano.i === i ? 'sel' : ''}" data-e="${i}" role="button" tabindex="0" style="left:${e.x}%;top:${e.y}%;width:${e.w || d[1]}%;height:${(e.h || d[2]) * 100 / 75}%">${esc(e.nombre || d[0])}</div>`; }).join('');
+  $('salon').innerHTML = html || '<p class="vacio" style="position:absolute;inset:0;display:grid;place-items:center">Agrega mesas para verlas en el plano.</p>';
+  if (sinPos.length) guardarPosiciones(sinPos.map((m) => ({ id: m.id, x: auto[m.id][0], y: auto[m.id][1] })));
+  pDetalle();
+}
+async function guardarPosiciones(l) {
+  for (const p of l) {
+    const { data, error } = await sb.from('mesas').update({ pos_x: +p.x.toFixed(2), pos_y: +p.y.toFixed(2) }).eq('id', p.id).select().single();
+    if (error) return fallo(error); mesas = mesas.map((x) => x.id === p.id ? data : x);
+  }
+}
+async function guardarElementos(arr) {
+  const { data, error } = await sb.from('evento').update({ plano_elementos: arr }).eq('id', 1).select().single();
+  if (error) { fallo(error); return false; } ev = data; return true;
+}
+function pDetalle() {
+  const box = $('detMesa');
+  if (selPlano?.t === 'e') {
+    const e = (ev.plano_elementos || [])[selPlano.i]; if (!e) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="card fila-form"><div><label for="elNom">Nombre del elemento</label><input id="elNom" maxlength="40" value="${esc(e.nombre || (ELEM[e.tipo] || ELEM.otro)[0])}"></div>
+      <div style="flex:0 1 90px"><label for="elW">Ancho %</label><input id="elW" type="number" min="4" max="60" value="${e.w || (ELEM[e.tipo] || ELEM.otro)[1]}"></div><div style="flex:0 1 90px"><label for="elH">Alto %</label><input id="elH" type="number" min="3" max="60" value="${e.h || (ELEM[e.tipo] || ELEM.otro)[2]}"></div>
+      <button type="button" class="btn peq" id="elOk">Guardar</button><button type="button" class="btn peligro peq" id="elDel">Quitar del plano</button></div>`;
+    $('elOk').onclick = async () => { const arr = [...ev.plano_elementos]; arr[selPlano.i] = { ...e, nombre: $('elNom').value.trim().slice(0, 40), w: Math.max(4, Math.min(60, +$('elW').value || 10)), h: Math.max(3, Math.min(60, +$('elH').value || 8)) }; if (await guardarElementos(arr)) { pPlano(); toast('Elemento actualizado'); } };
+    $('elDel').onclick = async () => { const arr = ev.plano_elementos.filter((_, k) => k !== selPlano.i); selPlano = null; if (await guardarElementos(arr)) pPlano(); };
+    return;
+  }
+  const m = selPlano?.t === 'm' && mesas.find((x) => x.id === selPlano.id); if (!m) { box.innerHTML = ''; return; }
+  const mi = personasConf().filter((p) => p.mesa === m.id);
+  box.innerHTML = `<div class="card"><div class="fila-form">
+      <div><label for="dmNom">Nombre</label><input id="dmNom" maxlength="60" value="${esc(m.nombre)}"></div>
+      <div style="flex:0 1 90px"><label for="dmCap">Puestos</label><input id="dmCap" type="number" min="1" max="60" value="${m.capacidad}"></div>
+      <div style="flex:0 1 150px"><label for="dmForma">Forma</label><select id="dmForma"><option value="redonda" ${m.forma !== 'rectangular' ? 'selected' : ''}>Redonda</option><option value="rectangular" ${m.forma === 'rectangular' ? 'selected' : ''}>Rectangular</option></select></div>
+      <label class="interruptor" style="font-size:14px;flex:0 1 auto;align-self:center"><input type="checkbox" id="dmPri" ${m.principal ? 'checked' : ''}> Mesa principal</label>
+      <button type="button" class="btn peq" id="dmOk">Guardar</button></div>
+    <div class="fila-form" style="margin-top:10px"><div><label for="dmSwap">Intercambiar ubicación con</label><select id="dmSwap"><option value="">Elegir mesa…</option>${mesas.filter((x) => x.id !== m.id).map((x) => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('')}</select></div></div>
+    <h3 style="font-size:20px;margin:14px 0 4px">${esc(m.nombre)} · ${mi.length}/${m.capacidad}</h3>
+    ${mi.length ? mi.map((p) => `<div class="miembro" data-inv="${esc(p.i.id)}" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''} <span class="ph" style="font-size:12px">· ${esc(p.i.nombre)}</span></span><button class="x" type="button" data-quitar aria-label="Quitar de la mesa">×</button></div>`).join('') : '<p class="ph" style="margin:0">Nadie asignado todavía.</p>'}</div>`;
+  $('dmOk').onclick = async () => {
+    const cap = +$('dmCap').value, oc = ocupacion(m.id);
+    if (cap < oc) return toast(`La mesa ya tiene ${oc} personas. Muévelas antes de reducir los puestos.`, true);
+    const { data, error } = await sb.from('mesas').update({ nombre: $('dmNom').value.trim() || m.nombre, capacidad: cap, forma: $('dmForma').value, principal: $('dmPri').checked }).eq('id', m.id).select().single();
+    if (error) return fallo(error); mesas = mesas.map((x) => x.id === m.id ? data : x); pMesas(); toast('Mesa actualizada');
+  };
+  $('dmSwap').onchange = (e) => { if (e.target.value) intercambiar(m.id, e.target.value); };
+  box.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { const f = b.closest('.miembro'); asignarPersonas(f.dataset.inv, [+f.dataset.k], null); });
+}
+async function intercambiar(a, b) {
+  const { error } = await sb.rpc('intercambiar_mesas', { p_a: a, p_b: b });
+  if (error) return fallo(error);
+  const { data } = await sb.from('mesas').select('*').order('orden').order('nombre'); if (data) mesas = data;
+  pMesas(); toast(`Intercambiaste ${nombreMesa(a)} con ${nombreMesa(b)}`);
+}
+$('vistaMesas').onclick = (e) => { const b = e.target.closest('[data-vm]'); if (!b) return; vistaMesa = b.dataset.vm; try { localStorage.setItem('vistaMesas', vistaMesa); } catch {} pMesas(); };
+$('addElem').onchange = async (e) => {
+  const t = e.target.value; e.target.value = ''; if (!t) return;
+  const d = ELEM[t], arr = [...(ev.plano_elementos || []), { tipo: t, nombre: t === 'otro' ? 'Elemento' : d[0], x: t === 'entrada' ? 90 : t === 'banos' ? 8 : t === 'bar' ? 90 : 50, y: t === 'entrada' ? 94 : t === 'pista' ? 84 : t === 'tarima' ? 5 : t === 'banos' ? 94 : 50, w: d[1], h: d[2] }];
+  if (await guardarElementos(arr)) { selPlano = { t: 'e', i: arr.length - 1 }; pPlano(); toast('Arrástralo a su lugar'); }
+};
+$('bAuto').onclick = async () => {
+  if (!(await confirmar('Ordenar automáticamente', 'Las mesas se acomodarán en filas, con la principal adelante. Las personas asignadas no cambian.', 'Ordenar'))) return;
+  const pos = posAuto(mesas); await guardarPosiciones(mesas.map((m) => ({ id: m.id, x: pos[m.id][0], y: pos[m.id][1] }))); pPlano();
+};
+$('bImpPlano').onclick = () => { const c = $('salon').cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); imprimir(cabImp('Plano del salón') + c.outerHTML); };
+// Arrastrar
+{
+  let dr = null;
+  const salon = $('salon');
+  salon.addEventListener('pointerdown', (e) => {
+    const n = e.target.closest('.t,.el'); if (!n) return;
+    const r = salon.getBoundingClientRect();
+    dr = { n, sx: e.clientX, sy: e.clientY, r, movido: false, ox: parseFloat(n.style.left), oy: parseFloat(n.style.top) };
+    n.setPointerCapture(e.pointerId);
+  });
+  salon.addEventListener('pointermove', (e) => {
+    if (!dr) return;
+    const dx = e.clientX - dr.sx, dy = e.clientY - dr.sy;
+    if (!dr.movido && Math.hypot(dx, dy) < 5) return;
+    dr.movido = true; dr.n.classList.add('arrastrando');
+    const x = Math.max(3, Math.min(97, dr.ox + dx / dr.r.width * 100)), y = Math.max(3, Math.min(97, dr.oy + dy / dr.r.height * 100));
+    dr.n.style.left = x + '%'; dr.n.style.top = y + '%';
+    if (dr.n.matches('.t')) { salon.querySelectorAll('.t.destino').forEach((t) => t.classList.remove('destino')); const d = destino(dr.n, e); if (d) d.classList.add('destino'); }
+  });
+  function destino(n, e) {
+    return [...salon.querySelectorAll('.t')].find((t) => { if (t === n) return false; const b = t.getBoundingClientRect(); return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; });
+  }
+  salon.addEventListener('pointerup', async (e) => {
+    if (!dr) return; const { n, movido } = dr; dr = null; n.classList.remove('arrastrando');
+    salon.querySelectorAll('.t.destino').forEach((t) => t.classList.remove('destino'));
+    if (!movido) { selPlano = n.dataset.m ? { t: 'm', id: n.dataset.m } : { t: 'e', i: +n.dataset.e }; pPlano(); $('detMesa').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    const x = parseFloat(n.style.left), y = parseFloat(n.style.top);
+    if (n.dataset.m) {
+      const d = destino(n, e);
+      if (d) return intercambiar(n.dataset.m, d.dataset.m);
+      await guardarPosiciones([{ id: n.dataset.m, x, y }]);
+    } else {
+      const arr = [...ev.plano_elementos]; arr[+n.dataset.e] = { ...arr[+n.dataset.e], x: +x.toFixed(2), y: +y.toFixed(2) }; await guardarElementos(arr);
+    }
+  });
+  salon.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { const n = e.target.closest('.t,.el'); if (n) { e.preventDefault(); selPlano = n.dataset.m ? { t: 'm', id: n.dataset.m } : { t: 'e', i: +n.dataset.e }; pPlano(); } } });
+}
+
 async function asignarPersonas(invId, ks, mesaId) {
   const i = invs.find((x) => x.id === invId); if (!i) return;
   const arr = Array.from({ length: i.asistentes }, (_, k) => (i.mesas_asistentes || [])[k] || null);
