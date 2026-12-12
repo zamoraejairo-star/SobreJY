@@ -354,11 +354,11 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
   <div class="cab"><h3 id="dInvTit">Invitación</h3><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></div>
   <div class="cuerpo">
     <div class="ancho"><label for="iNombre">Nombre del invitado o familia *</label><input id="iNombre" maxlength="120" required placeholder="Ej. Familia Rodríguez Gómez"></div>
-    <div class="ancho"><label for="iTel">Contacto (número de WhatsApp o @usuario)</label><div style="display:flex;gap:6px;flex-wrap:wrap"><span id="iTipoBox"></span><input id="iTel" maxlength="36" placeholder="3001234567 o @usuario" style="flex:1 1 120px"></div></div>
+    <div><label for="iTel">WhatsApp (opcional)</label><input id="iTel" type="tel" maxlength="20" placeholder="3001234567"></div>
     <div><label for="iCat">Categoría</label><input id="iCat" list="cats" maxlength="40" value="General"><datalist id="cats"></datalist></div>
     <div><label for="iAcomp">Acompañantes autorizados</label><input id="iAcomp" type="number" min="0" max="20" value="0"></div>
     <select id="iMesa" hidden aria-hidden="true"></select>
-    <div class="ancho"><label>Personas invitadas (opcional · el invitado podrá corregir los nombres). La persona 1 es el titular; a los acompañantes con teléfono puedes avisarles desde Envíos.</label><div id="iSugeridos" style="display:grid;gap:6px"></div></div>
+    <div class="ancho"><label>Personas invitadas (opcional · el invitado podrá corregir los nombres). La persona 1 es el titular; a los acompañantes con WhatsApp puedes avisarles desde Envíos.</label><div id="iSugeridos" style="display:grid;gap:6px"></div></div>
     <div class="ancho"><label for="iMsg">Mensaje personalizado (aparece en la invitación)</label><textarea id="iMsg" rows="3" maxlength="1000"></textarea></div>
     <div class="ancho"><label for="iNotas">Notas internas (solo las ven los novios)</label><textarea id="iNotas" rows="2" maxlength="1000"></textarea></div>
     <div><label for="iEstado">Estado de asistencia</label><select id="iEstado"><option value="pendiente">Pendiente</option><option value="confirmado">Confirmado</option><option value="rechazado">No asistirá</option></select></div>
@@ -373,7 +373,7 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <dialog id="dImp"><form method="dialog">
   <div class="cab"><h3>Importar invitados</h3><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></div>
   <div class="cuerpo" style="display:block">
-    <p class="ph">Archivo Excel (.xlsx) o CSV con columnas: <code>Nombre</code>, <code>Telefono</code> (número o @usuario de WhatsApp), <code>Instagram</code> (@usuario), <code>Categoria</code>, <code>Acompanantes</code>, <code>Asistentes</code>, <code>Telefonos acompanantes</code>, <code>Mensaje</code>, <code>Mesa</code>. Solo <code>Nombre</code> es obligatorio.</p>
+    <p class="ph">Archivo Excel (.xlsx) o CSV con columnas: <code>Nombre</code>, <code>Telefono</code> (WhatsApp), <code>Categoria</code>, <code>Acompanantes</code>, <code>Asistentes</code>, <code>Telefonos acompanantes</code>, <code>Mensaje</code>, <code>Mesa</code>. Solo <code>Nombre</code> es obligatorio.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><input type="file" id="impArchivo" accept=".xlsx,.xls,.csv" style="flex:1 1 220px"><button type="button" class="btn sec peq" id="impPlantilla">Descargar plantilla</button></div>
     <label class="interruptor" style="font-size:14px"><input type="checkbox" id="impDup" checked> Omitir invitados que ya existen (mismo nombre y teléfono)</label>
     <div id="impPrev" style="margin-top:10px;overflow-x:auto"></div>
@@ -448,8 +448,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=22"></script>
-<script src="common.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="common.js?v=23"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -469,25 +469,14 @@ const novios = () => `${cortoN(ev.novio)} & ${cortoN(ev.novia)}`;
 const ESTADO = { pendiente: 'Pendiente', confirmado: 'Confirmado', rechazado: 'No asiste' };
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const telWa = (t) => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10 && d[0] === '3') d = '57' + d; return d; };
-const contactoDe = (i) => i?.usuario ? (i.usuario_red === 'instagram' ? 'ig:' : 'wa:') + i.usuario : (i?.telefono || '');
-const canal = (v) => String(v || '').startsWith('ig:') ? 'Instagram' : 'WhatsApp';
-const verContacto = (v) => { v = String(v || ''); return !v ? '' : v.startsWith('ig:') ? `@${v.slice(3)} · Instagram` : v.startsWith('wa:') ? `@${v.slice(3)} · WhatsApp` : v; };
-const urlContacto = (v, texto) => { v = String(v || ''); const t = encodeURIComponent(texto);
-  if (v.startsWith('ig:')) return `https://ig.me/m/${encodeURIComponent(v.slice(3))}?text=${t}`;
-  if (v.startsWith('wa:')) return `https://api.whatsapp.com/send?text=${t}&u=${encodeURIComponent(v.slice(3))}`;
-  return `https://api.whatsapp.com/send?phone=${telWa(v)}&text=${t}`; };
-const RE_CONTACTO = /^(\+?[0-9 ()-]{7,20}|(wa|ig):[A-Za-z0-9._]{1,35})$/;
-const leerContacto = (tipo, valor) => { const v = String(valor || '').trim(); if (!v) return ''; if (tipo === 'tel') return limpiarTel(v) || ''; return `${tipo}:${v.replace(/^@/, '')}`; };
-const selContacto = (v, attrs = '') => { v = String(v || ''); const t = v.startsWith('ig:') ? 'ig' : v.startsWith('wa:') ? 'wa' : 'tel';
-  return `<select ${attrs} style="flex:0 0 auto;width:auto;padding:8px 6px;font-size:14px"><option value="tel" ${t === 'tel' ? 'selected' : ''}>WhatsApp · número</option><option value="wa" ${t === 'wa' ? 'selected' : ''}>WhatsApp · @usuario</option><option value="ig" ${t === 'ig' ? 'selected' : ''}>Instagram · @usuario</option></select>`; };
-const valContacto = (v) => { v = String(v || ''); return v.startsWith('ig:') || v.startsWith('wa:') ? '@' + v.slice(3) : v; };
-// Para @usuario: copiar el mensaje al tocar (Instagram y WhatsApp sin número no reciben el texto solos)
-document.addEventListener('click', (e) => {
-  const a = e.target.closest('a[href^="https://ig.me/m/"],a[href^="https://api.whatsapp.com/send?text="]'); if (!a) return;
-  const u = new URL(a.href), texto = u.searchParams.get('text') || '', ig = a.href.startsWith('https://ig.me/'), usr = ig ? decodeURIComponent(u.pathname.split('/').pop()) : u.searchParams.get('u');
-  try { navigator.clipboard.writeText(texto); } catch {}
-  toast(ig ? `Mensaje copiado. Pégalo en el chat de @${usr} en Instagram.` : `Mensaje copiado. En WhatsApp abre el chat de @${usr} (o búscalo en Nuevo chat) y pégalo.`);
-}, true);
+const contactoDe = (i) => i?.telefono || '';
+const canal = () => 'WhatsApp';
+const verContacto = (v) => String(v || '');
+const urlContacto = (v, texto) => `https://api.whatsapp.com/send?phone=${telWa(v)}&text=${encodeURIComponent(texto)}`;
+const RE_CONTACTO = /^\+?[0-9 ()-]{7,20}$/;
+const leerContacto = (tipo, valor) => limpiarTel(valor) || '';
+const selContacto = () => '';
+const valContacto = (v) => { v = String(v || ''); return /^(wa|ig):/.test(v) ? '' : v; };
 const limpiarTel = (t) => { const s = String(t ?? '').trim(); if (!s) return null; const c = s.replace(/[^\d+ ()-]/g, ''); return c || null; };
 const TIPO = { adulto: 'Adulto', nino: 'Niño', bebe: 'Bebé' };
 const contarTipos = (lista) => { const c = { adulto: 0, nino: 0, bebe: 0, sin: 0 }; lista.forEach((i) => { if (i.estado !== 'confirmado') return; const t = i.tipos_asistentes || []; for (let k = 0; k < i.asistentes; k++) c[t[k] || 'sin']++; }); return c; };
@@ -662,9 +651,10 @@ function pAlertas() {
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0 auto 0 0">${l.length ? `${l.length} ${l.length === 1 ? 'invitación sin respuesta' : 'invitaciones sin respuesta'} tras ${dias} días o más` : 'Invitaciones al día'}</h3>
 </div>
     ${l.length ? `<div class="filas" style="margin-top:8px">${l.slice(0, 30).map(({ i, d }) => `<div data-id="${esc(i.id)}" style="align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px"><button class="nombre-ficha" type="button" data-ficha="${esc(i.id)}">${esc(i.nombre)}</button><br><span class="ph">${i.recordatorios ? `${i.recordatorios} recordatorio(s) · último hace ${d} días` : `Enviada hace ${d} días`} · ${i.aperturas ? 'abrió el sobre' : 'sin abrir'}</span></span>
-      ${contactoDe(i) ? `<a class="btn wa peq" data-a="recAlerta" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : '<span class="ph">Sin contacto</span>'}</div>`).join('')}</div>${l.length > 30 ? `<p class="ph">y ${l.length - 30} más en Envíos → Recordatorios.</p>` : ''}`
+      ${contactoDe(i) ? `<a class="btn wa peq" data-a="recAlerta" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : '<button type="button" class="btn wa peq" data-a="copiarAlerta">Copiar recordatorio</button>'}</div>`).join('')}</div>${l.length > 30 ? `<p class="ph">y ${l.length - 30} más en Envíos → Recordatorios.</p>` : ''}`
     : `<p class="ph" style="margin:6px 0 0">Ninguna invitación enviada lleva ${dias} días o más sin respuesta desde el último envío o recordatorio.</p>`}</div>`;
   $('alertas').querySelectorAll('[data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
+  $('alertas').querySelectorAll('[data-a=copiarAlerta]').forEach((b) => b.onclick = async () => { const i = invs.find((x) => x.id === b.closest('[data-id]').dataset.id); await copiar(textoMensaje(i, true)); marcarEnvio(i, true); toast('Recordatorio copiado. Pégalo en su chat.'); });
   $('alertas').querySelectorAll('[data-a=recAlerta]').forEach((a) => a.onclick = () => { const i = invs.find((x) => x.id === a.closest('[data-id]').dataset.id); marcarEnvio(i, true); });
 }
 function acompSinAvisar() { return acompanantesConTel().filter((a) => !a.avisado); }
@@ -747,7 +737,7 @@ function pInvitados() {
     <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
     ${i.estado === 'confirmado' ? `<div class="meta">${personas(i).map((p, k) => esc(p.nombre || (k === 0 ? 'Titular' : 'Acompañante ' + k)) + (p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : '')).join(', ')}</div>` : ''}
     <div class="acc">
-      ${contactoDe(i) ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">${canal(contactoDe(i))}</a>` : ''}
+      ${contactoDe(i) ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn wa peq" data-a="copiarMsg" title="Copia el mensaje con el enlace para pegarlo en otro chat">Copiar mensaje</button>`}
       <button class="btn sec peq" data-a="copiar">Copiar enlace</button>
       <a class="btn sec peq" href="${esc(B.enlaceInvitacion(i.token))}&preview=1" target="_blank" rel="noopener">Ver</a>
       <button class="btn sec peq" data-a="editar">Editar</button>
@@ -760,6 +750,7 @@ $('lista').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const i = invs.find((x) => x.id === b.closest('.inv').dataset.id); if (!i) return;
   if (b.dataset.a === 'ficha') return abrirFicha(i.id);
+  if (b.dataset.a === 'copiarMsg') { const rec = !!i.enviado_en && i.estado === 'pendiente'; await copiar(textoMensaje(i, rec)); marcarEnvio(i, rec); return toast(rec ? 'Recordatorio copiado. Pégalo en su chat.' : 'Mensaje con enlace copiado. Pégalo en su chat.'); }
   if (b.dataset.a === 'copiar') copiar(B.enlaceInvitacion(i.token));
   if (b.dataset.a === 'editar') abrirInv(i);
   if (b.dataset.a === 'wa') marcarEnvio(i, false);
@@ -775,7 +766,7 @@ function abrirInv(i) {
   $('dInvTit').textContent = i ? 'Editar invitación' : 'Nueva invitación';
   $('cats').innerHTML = categorias().map((c) => `<option value="${esc(c)}">`).join('');
   $('iMesa').innerHTML = '<option value="">Sin mesa</option>' + mesas.map((m) => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');
-  $('iNombre').value = i?.nombre || ''; $('iTipoBox').innerHTML = selContacto(contactoDe(i), 'id="iTipoC" aria-label="Tipo de contacto"'); $('iTel').value = valContacto(contactoDe(i)); $('iCat').value = i?.categoria || 'General';
+  $('iNombre').value = i?.nombre || ''; $('iTel').value = i?.telefono || ''; $('iCat').value = i?.categoria || 'General';
   sugeridosDatos = [...(i?.nombres_sugeridos || [])]; telSugDatos = [...(i?.telefonos_sugeridos || [])]; $('iSugeridos').innerHTML = '';
   $('iAcomp').value = i?.acompanantes_max ?? 0; $('iMesa').value = i?.mesa_id || ''; $('iMsg').value = i?.mensaje_personalizado || '';
   $('iNotas').value = i?.notas || ''; $('iEstado').value = i?.estado || 'pendiente'; $('iAsis').value = i?.asistentes || 1;
@@ -795,14 +786,14 @@ let sugeridosDatos = [];
 let telSugDatos = [];
 function leerSugeridos() {
   const f = [...document.querySelectorAll('#iSugeridos .fs')];
-  return f.map((x) => ({ nombre: x.querySelector('[data-c=n]').value.trim(), tel: x.querySelector('[data-c=t]') ? leerContacto(x.querySelector('[data-c=tipo]').value, x.querySelector('[data-c=t]').value) : '' }));
+  return f.map((x) => ({ nombre: x.querySelector('[data-c=n]').value.trim(), tel: x.querySelector('[data-c=t]') ? limpiarTel(x.querySelector('[data-c=t]').value) || '' : '' }));
 }
 function pintarSugeridos() {
   const f = leerSugeridos(); if (f.length) { sugeridosDatos = f.map((x) => x.nombre); telSugDatos = f.map((x) => x.tel); }
   const n = Math.max(1, Math.min(21, (parseInt($('iAcomp').value, 10) || 0) + 1));
   $('iSugeridos').innerHTML = Array.from({ length: n }, (_, k) => `<div class="fs" style="display:flex;gap:6px;flex-wrap:wrap">
     <input data-c="n" maxlength="80" style="flex:1 1 180px" placeholder="${k === 0 ? 'Titular (recibe el enlace)' : 'Acompañante ' + k}" aria-label="Persona invitada ${k + 1}" value="${esc(sugeridosDatos[k] || '')}">
-    ${k === 0 ? '<span class="ph" style="flex:1 1 150px;align-self:center">Usa el contacto de arriba</span>' : `${selContacto(telSugDatos[k], 'data-c="tipo" aria-label="Tipo de contacto acompañante ' + k + '"')}<input data-c="t" maxlength="36" style="flex:1 1 130px" placeholder="Número o @usuario (opcional)" aria-label="Contacto acompañante ${k}" value="${esc(valContacto(telSugDatos[k]))}">`}</div>`).join('');
+    ${k === 0 ? '<span class="ph" style="flex:1 1 150px;align-self:center">Usa el WhatsApp de arriba</span>' : `<input data-c="t" type="tel" maxlength="20" style="flex:1 1 150px" placeholder="WhatsApp (opcional)" aria-label="WhatsApp acompañante ${k}" value="${esc(valContacto(telSugDatos[k]))}">`}</div>`).join('');
 }
 $('iEstado').onchange = estadoCampos; $('iAcomp').oninput = () => { estadoCampos(); pintarSugeridos(); }; $('iAsis').oninput = estadoCampos;
 $('bNuevo').onclick = () => abrirInv(null);
@@ -812,16 +803,15 @@ $('fInv').onsubmit = async (e) => {
   const prev = invs.find((x) => x.id === editId);
   const estado = $('iEstado').value, acomp = Math.max(0, Math.min(20, parseInt($('iAcomp').value, 10) || 0));
   const fila = {
-    nombre: $('iNombre').value.trim(), ...(() => { const c = leerContacto($('iTipoC').value, $('iTel').value); return c.startsWith('wa:') || c.startsWith('ig:') ? { telefono: null, usuario: c.slice(3), usuario_red: c.startsWith('ig:') ? 'instagram' : 'whatsapp' } : { telefono: c || null, usuario: null, usuario_red: null }; })(), categoria: $('iCat').value.trim() || 'General',
+    nombre: $('iNombre').value.trim(), telefono: limpiarTel($('iTel').value), usuario: null, usuario_red: null, categoria: $('iCat').value.trim() || 'General',
     acompanantes_max: acomp,  ...(() => { const l = leerSugeridos(); while (l.length && !l[l.length - 1].nombre && !l[l.length - 1].tel) l.pop(); return { nombres_sugeridos: l.map((x) => x.nombre), telefonos_sugeridos: l.map((x, k) => k ? x.tel || '' : '') }; })(), mensaje_personalizado: $('iMsg').value.trim(), notas: $('iNotas').value.trim(),
     estado, asistentes: estado === 'confirmado' ? parseInt($('iAsis').value, 10) || 1 : 0,
     nombres_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp input')].map((x) => x.value.trim()) : [],
     tipos_asistentes: estado === 'confirmado' ? [...document.querySelectorAll('#iPersonas .fp select')].map((x) => x.value) : []
   };
   if (!fila.nombre) { $('iErr').textContent = 'Escribe el nombre.'; return; }
-  if (fila.usuario && !/^[A-Za-z0-9._]{1,35}$/.test(fila.usuario)) { $('iErr').textContent = 'El @usuario solo puede tener letras, números, punto y guion bajo.'; return; }
   if (fila.telefono && !/^\+?[0-9 ()-]{7,20}$/.test(fila.telefono)) { $('iErr').textContent = 'El número no es válido.'; return; }
-  if (fila.telefonos_sugeridos.some((t) => t && !RE_CONTACTO.test(t))) { $('iErr').textContent = 'Revisa el número o @usuario de los acompañantes.'; return; }
+  if (fila.telefonos_sugeridos.some((t) => t && !RE_CONTACTO.test(t))) { $('iErr').textContent = 'Revisa el WhatsApp de los acompañantes.'; return; }
   if (estado === 'confirmado') { const t = fila.tipos_asistentes; if (t.every((x) => !x)) fila.tipos_asistentes = []; else if (t.some((x) => !x)) { $('iErr').textContent = 'Indica el tipo (adulto, niño o bebé) de cada persona, o déjalos todos sin marcar.'; return; } }
   if (estado === 'confirmado' && fila.asistentes > acomp + 1) { $('iErr').textContent = `Con ${acomp} acompañantes el máximo es ${acomp + 1} personas.`; return; }
   if (!prev || prev.estado !== estado || prev.asistentes !== fila.asistentes) { if (estado !== 'pendiente') { fila.respondido_en = new Date().toISOString(); fila.respuesta_origen = 'admin'; } else { fila.respondido_en = null; fila.respuesta_origen = null; } }
@@ -879,14 +869,14 @@ function pFicha() {
     <h4>${i.enviado_en ? 'Invitación enviada' : 'Enviar invitación'}</h4>
     <p class="ph" style="margin:0">${i.enviado_en ? `Enviada el ${esc(B.fechaHora(i.enviado_en))}` : 'Aún no la has enviado.'}</p>
     <details ${i.enviado_en ? '' : 'open'}><summary class="ph" style="cursor:pointer">Ver mensaje</summary><pre>${esc(textoMensaje(i, false))}</pre></details>
-    <div class="ficha-acc">${contactoDe(i) ? `<a class="btn wa peq" data-f="inv" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">${i.enviado_en ? 'Reenviar por ' : 'Enviar por '}${canal(contactoDe(i))}</a>` : '<span class="ph">Agrega un WhatsApp o @usuario para enviar.</span>'}<button type="button" class="btn sec peq" data-f="copiarInv">Copiar mensaje</button></div>
+    <div class="ficha-acc">${contactoDe(i) ? `<a class="btn wa peq" data-f="inv" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">${i.enviado_en ? 'Reenviar por ' : 'Enviar por '}${canal(contactoDe(i))}</a>` : ''}<button type="button" class="btn ${contactoDe(i) ? 'sec' : 'wa'} peq" data-f="copiarInv">${contactoDe(i) ? 'Copiar mensaje' : 'Copiar mensaje con enlace'}</button></div>
   </div>
 
   ${i.estado === 'pendiente' ? `<div class="ficha-sec">
     <h4>Recordatorio</h4>
     <p class="ph" style="margin:0">${!i.enviado_en ? 'Primero envía la invitación.' : `${i.aperturas ? 'Ya abrió el sobre pero no ha respondido' : 'Aún no abre el sobre'}. ${i.recordatorios ? `Lleva ${i.recordatorios} recordatorio(s), el último el ${esc(B.fechaHora(i.ultimo_recordatorio))}` : 'No le has enviado recordatorios.'}`}</p>
     ${rec ? `<details><summary class="ph" style="cursor:pointer">Ver mensaje</summary><pre>${esc(textoMensaje(i, true))}</pre></details>
-    <div class="ficha-acc">${contactoDe(i) ? `<a class="btn wa peq" data-f="rec" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : ''}<button type="button" class="btn sec peq" data-f="copiarRec">Copiar mensaje</button></div>` : ''}
+    <div class="ficha-acc">${contactoDe(i) ? `<a class="btn wa peq" data-f="rec" href="${esc(urlWa(i, true))}" target="_blank" rel="noopener">Enviar recordatorio</a>` : ''}<button type="button" class="btn ${contactoDe(i) ? 'sec' : 'wa'} peq" data-f="copiarRec">${contactoDe(i) ? 'Copiar mensaje' : 'Copiar recordatorio con enlace'}</button></div>` : ''}
   </div>` : ''}
 
   <div class="ficha-sec">
@@ -894,7 +884,7 @@ function pFicha() {
     ${nPers > 1 ? sug.slice(1).map((n, j) => { const k = j + 1, t = tels[k] || '', fue = av[k]; return `<div class="persona-f" data-k="${k}">
       <div class="n"><b style="font-weight:500">${esc(n || 'Acompañante ' + k)}</b><br><span class="ph">${t ? esc(verContacto(t)) + (fue ? ' · avisado ' + esc(B.fechaHora(fue)) : ' · sin avisar') : 'Sin WhatsApp'}</span></div>
       ${t ? `<a class="btn wa peq" data-f="ac" href="${esc(urlContacto(t, textoAcomp(i, k)))}" target="_blank" rel="noopener">${fue ? 'Avisar de nuevo' : 'Avisar'}</a><button type="button" class="btn sec peq" data-f="copiarAc">Copiar</button>`
-          : `${selContacto('', 'data-c="tipo" aria-label="Tipo de contacto"')}<input maxlength="36" placeholder="Número o @usuario" style="width:150px;padding:8px 10px" aria-label="Contacto de ${esc(n || 'acompañante')}"><button type="button" class="btn sec peq" data-f="telAc">Guardar</button>`}</div>`; }).join('')
+          : `<input type="tel" maxlength="20" placeholder="WhatsApp" style="width:150px;padding:8px 10px" aria-label="WhatsApp de ${esc(n || 'acompañante')}"><button type="button" class="btn sec peq" data-f="telAc">Guardar</button>`}</div>`; }).join('')
       : `<p class="ph" style="margin:0">No hay acompañantes prediligenciados. Agrégalos con <b>Editar → Personas invitadas</b>.</p>`}
     ${nPers > 1 ? `<details><summary class="ph" style="cursor:pointer">Ver mensaje para acompañantes</summary><pre>${esc(textoAcomp(i, 1))}</pre></details>` : ''}
   </div>
@@ -903,7 +893,7 @@ function pFicha() {
     <h4>Mensaje libre</h4>
     <textarea id="fLibre" rows="3" maxlength="1500" placeholder="Escribe un mensaje para ${esc(sug[0] || i.nombre)}…"></textarea>
     <label class="interruptor" style="font-size:14px;margin-top:6px"><input type="checkbox" id="fLibreEnl"> Incluir el enlace del sobre</label>
-    <div class="ficha-acc" style="margin-top:8px">${contactoDe(i) ? `<a class="btn wa peq" data-f="libre" href="#" target="_blank" rel="noopener">Enviar por ${canal(contactoDe(i))}</a>` : '<span class="ph">Sin contacto.</span>'}</div>
+    <div class="ficha-acc" style="margin-top:8px">${contactoDe(i) ? '<a class="btn wa peq" data-f="libre" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>' : '<button type="button" class="btn wa peq" data-f="libreCopiar">Copiar mensaje</button>'}</div>
   </div>
 
   <div class="ficha-sec"><h4>Historial</h4>${historial.length ? historial.map(([t, f]) => `<div class="linea-t">${esc(B.fechaHora(f))} · ${esc(t)}</div>`).join('') : '<p class="ph" style="margin:0">Sin movimientos.</p>'}</div>`;
@@ -914,12 +904,13 @@ $('fCuerpo').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-f]'); if (!b) return;
   const i = invs.find((x) => x.id === fichaId); if (!i) return;
   const f = b.dataset.f, k = b.closest('[data-k]')?.dataset.k;
-  if (f === 'libre' && !$('fLibre').value.trim()) { e.preventDefault(); toast('Escribe el mensaje primero.', true); return; }
+  if ((f === 'libre' || f === 'libreCopiar') && !$('fLibre').value.trim()) { e.preventDefault(); toast('Escribe el mensaje primero.', true); return; }
+  if (f === 'libreCopiar') return copiar($('fLibre').value.trim() + ($('fLibreEnl').checked ? `\n\n${B.enlaceInvitacion(i.token)}` : ''));
   if (f === 'editar') { $('dFicha').close(); abrirInv(i); }
   if (f === 'enlace') copiar(B.enlaceInvitacion(i.token));
   if (f === 'sol') { $('dFicha').close(); $('bSol').click(); }
-  if (f === 'copiarInv') await copiar(textoMensaje(i, false));
-  if (f === 'copiarRec') await copiar(textoMensaje(i, true));
+  if (f === 'copiarInv') { await copiar(textoMensaje(i, false)); if (!contactoDe(i) && !i.enviado_en) { await marcarEnvio(i, false); setTimeout(pFicha, 450); } }
+  if (f === 'copiarRec') { await copiar(textoMensaje(i, true)); if (!contactoDe(i)) { await marcarEnvio(i, true); setTimeout(pFicha, 450); } }
   if (f === 'copiarAc') await copiar(textoAcomp(i, +k));
   if (f === 'inv' || f === 'rec') { await marcarEnvio(i, f === 'rec'); setTimeout(pFicha, 450); }
   if (f === 'ac' || f === 'copiarAc') {
@@ -927,11 +918,11 @@ $('fCuerpo').addEventListener('click', async (e) => {
     if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); setTimeout(() => { pFicha(); pintar(); }, 400);
   }
   if (f === 'telAc') {
-    const fila = b.closest('[data-k]'), t = leerContacto(fila.querySelector('[data-c=tipo]').value, fila.querySelector('input').value);
-    if (!t || !RE_CONTACTO.test(t)) return toast('Escribe un número o @usuario válido.', true);
+    const t = limpiarTel(b.closest('[data-k]').querySelector('input').value);
+    if (!t || !RE_CONTACTO.test(t)) return toast('Escribe un WhatsApp válido.', true);
     const tl = [...(i.telefonos_sugeridos || [])]; while (tl.length < (i.nombres_sugeridos || []).length) tl.push(''); tl[0] = ''; tl[+k] = t;
     const { data, error } = await sb.from('invitados').update({ telefonos_sugeridos: tl }).eq('id', i.id).select().single();
-    if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pFicha(); toast('Contacto guardado');
+    if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pFicha(); toast('WhatsApp guardado');
   }
 });
 
@@ -942,8 +933,8 @@ const COLS = { nombre: ['nombre', 'nombres', 'invitado', 'invitados', 'familia',
   cupos: ['cupos', 'cuposautorizados', 'personas', 'pases'], mensaje: ['mensaje', 'mensajepersonalizado', 'dedicatoria'], mesa: ['mesa'], notas: ['notas', 'nota', 'observaciones'], asistentes: ['asistentes', 'integrantes', 'nombresasistentes', 'personasinvitadas', 'asistentesseparadosporcoma'], instagram: ['instagram', 'usuarioinstagram', 'ig'], usuariowa: ['usuariowhatsapp', 'usuario'], telasist: ['telefonosasistentes', 'telefonosacompanantes', 'whatsappacompanantes', 'telefonosacompanantesseparadosporcoma'] };
 $('bImportar').onclick = () => { impFilas = []; $('impArchivo').value = ''; $('impPrev').innerHTML = ''; $('impMsg').textContent = ''; $('impOk').disabled = true; $('dImp').showModal(); };
 $('impPlantilla').onclick = () => {
-  const ws = XLSX.utils.aoa_to_sheet([['Nombre', 'Telefono', 'Instagram', 'Categoria', 'Acompanantes', 'Asistentes (separados por coma)', 'Telefonos acompanantes (separados por coma)', 'Mensaje', 'Mesa']]);
-  ws['!cols'] = [{ wch: 32 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 44 }, { wch: 44 }, { wch: 40 }, { wch: 14 }];
+  const ws = XLSX.utils.aoa_to_sheet([['Nombre', 'Telefono', 'Categoria', 'Acompanantes', 'Asistentes (separados por coma)', 'Telefonos acompanantes (separados por coma)', 'Mensaje', 'Mesa']]);
+  ws['!cols'] = [{ wch: 32 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 44 }, { wch: 44 }, { wch: 40 }, { wch: 14 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Invitados'); XLSX.writeFile(wb, 'plantilla-invitados.xlsx');
 };
 $('impArchivo').onchange = async (e) => {
@@ -965,16 +956,13 @@ $('impArchivo').onchange = async (e) => {
       const g = (c) => mapa[c] ? String(r[mapa[c]]).trim() : '';
       const errores = [];
       const nombre = g('nombre'); if (!nombre) errores.push('sin nombre');
-      let telRaw = g('telefono').replace(/\./g, '').trim(), usrWa = g('usuariowa').replace(/^@/, '').trim(), usrIg = g('instagram').replace(/^@/, '').trim();
-      if (telRaw.startsWith('@')) { usrWa = telRaw.slice(1); telRaw = ''; }
-      const tel = telRaw || null, usr = usrIg || usrWa || null, red = usrIg ? 'instagram' : usrWa ? 'whatsapp' : null;
+      const telRaw = g('telefono').replace(/\./g, '').trim(), tel = telRaw || null, usr = null, red = null;
       if (tel && !/^\+?[0-9 ()-]{7,20}$/.test(tel)) errores.push('teléfono inválido');
-      if (usr && !/^[A-Za-z0-9._]{1,35}$/.test(usr)) errores.push('@usuario inválido');
       const sug = g('asistentes').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 21);
       let ac = g('acompanantes') !== '' ? parseInt(g('acompanantes'), 10) : g('cupos') !== '' ? parseInt(g('cupos'), 10) - 1 : Math.max(0, sug.length - 1);
       if (sug.length > ac + 1) errores.push(`${sug.length} nombres para ${ac + 1} cupos`);
-      const tels = g('telasist').split(/[,;\n]/).map((x) => x.replace(/\./g, '').trim()).filter(Boolean).map((x) => x.startsWith('@') ? 'wa:' + x.slice(1) : /^ig:?\s*@/i.test(x) ? 'ig:' + x.replace(/^ig:?\s*@/i, '') : x);
-      if (tels.some((t) => !RE_CONTACTO.test(t))) errores.push('contacto de acompañante inválido');
+      const tels = g('telasist').split(/[,;\n]/).map((x) => x.replace(/\./g, '').trim()).filter(Boolean);
+      if (tels.some((t) => !RE_CONTACTO.test(t))) errores.push('teléfono de acompañante inválido');
       const telSug = tels.length ? ['', ...tels] : [];
       if (isNaN(ac) || ac < 0 || ac > 20) { errores.push('acompañantes inválidos'); ac = 0; }
       const mesaTxt = g('mesa'); const mesa_id = mesaTxt ? mesasPorNombre[norm(mesaTxt)] || null : null;
@@ -1006,7 +994,7 @@ $('impOk').onclick = async () => {
 };
 function filasExport(lista) {
   return lista.map((i) => ({
-    'Nombre': i.nombre, 'Teléfono': i.telefono || '', 'Usuario': i.usuario ? `@${i.usuario} (${i.usuario_red === 'instagram' ? 'Instagram' : 'WhatsApp'})` : '', 'Categoría': i.categoria, 'Acompañantes autorizados': i.acompanantes_max, 'Cupos totales': i.acompanantes_max + 1,
+    'Nombre': i.nombre, 'Teléfono': i.telefono || '', 'Categoría': i.categoria, 'Acompañantes autorizados': i.acompanantes_max, 'Cupos totales': i.acompanantes_max + 1,
     'Estado': ESTADO[i.estado], 'Asistentes confirmados': i.asistentes, 'Adultos': contarTipos([i]).adulto, 'Niños': contarTipos([i]).nino, 'Bebés': contarTipos([i]).bebe, 'Nombres de asistentes': personas(i).map((p) => (p.nombre || '—') + (p.tipo ? ` (${TIPO[p.tipo].toLowerCase()})` : '')).join(', '), 'Mesa': resumenMesas(i),
     'Nombres prediligenciados': (i.nombres_sugeridos || []).filter(Boolean).join(', '), 'Mensaje personalizado': i.mensaje_personalizado, 'Mensaje del invitado': i.mensaje_invitado, 'Restricciones alimentarias': i.restricciones, 'Notas': i.notas,
     'Aperturas': i.aperturas, 'Primera apertura': B.fechaHora(i.primera_apertura), 'Última apertura': B.fechaHora(i.ultima_apertura),
@@ -1075,8 +1063,8 @@ function pEnvios() {
     <div class="ph">${contactoDe(i) ? esc(verContacto(contactoDe(i))) : 'Sin contacto'}${i.enviado_en ? ` · enviada ${esc(B.fechaHora(i.enviado_en))}` : ''}${i.aperturas ? ` · abierta ${i.aperturas}×` : ''}${i.recordatorios ? ` · ${i.recordatorios} recordatorio(s), último ${esc(B.fechaHora(i.ultimo_recordatorio))}` : ''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
       ${contactoDe(i) ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, rec))}" target="_blank" rel="noopener">${rec ? 'Enviar recordatorio' : subEnvio === 'enviadas' ? 'Reenviar' : 'Enviar por WhatsApp'}</a>` : ''}
-      <button class="btn sec peq" data-a="copiar">Copiar mensaje</button>
-      ${subEnvio === 'porEnviar' ? '<button class="btn sec peq" data-a="marcar">Marcar como enviada</button>' : ''}
+      <button class="btn ${contactoDe(i) ? 'sec' : 'wa'} peq" data-a="copiar">${contactoDe(i) ? 'Copiar mensaje' : 'Copiar mensaje con enlace'}</button>
+      ${subEnvio === 'porEnviar' && contactoDe(i) ? '<button class="btn sec peq" data-a="marcar">Marcar como enviada</button>' : ''}
       ${subEnvio === 'enviadas' ? '<button class="btn sec peq" data-a="desmarcar">Marcar como no enviada</button>' : ''}
     </div>
     <details><summary>Ver mensaje</summary><pre>${esc(textoMensaje(i, rec))}</pre></details></div>`).join('')
@@ -1094,7 +1082,7 @@ $('listaEnvios').onclick = async (e) => {
     if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); setTimeout(pEnvios, 400); return;
   }
   if (b.dataset.a === 'wa') marcarEnvio(i, rec);
-  if (b.dataset.a === 'copiar') { await copiar(textoMensaje(i, rec)); }
+  if (b.dataset.a === 'copiar') { await copiar(textoMensaje(i, rec)); if (!contactoDe(i) && subEnvio !== 'enviadas') { marcarEnvio(i, rec); toast('Copiado y marcado como enviado. Pégalo en su chat.'); } }
   if (b.dataset.a === 'marcar') marcarEnvio(i, false);
   if (b.dataset.a === 'desmarcar') { const { data, error } = await sb.from('invitados').update({ enviado_en: null }).eq('id', i.id).select().single(); if (error) return fallo(error); invs = invs.map((x) => x.id === i.id ? data : x); pEnvios(); }
 };
