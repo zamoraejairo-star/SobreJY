@@ -841,3 +841,13 @@ begin
 end $$;
 revoke execute on function public.intercambiar_mesas(uuid, uuid) from public, anon;
 grant execute on function public.intercambiar_mesas(uuid, uuid) to authenticated;
+
+-- =====================================================================
+--  Contacto por @usuario (WhatsApp o Instagram)
+-- =====================================================================
+alter table public.invitados add column if not exists usuario text check (usuario is null or usuario ~ '^[A-Za-z0-9._]{1,35}$');
+alter table public.invitados add column if not exists usuario_red text check (usuario_red is null or usuario_red in ('whatsapp','instagram'));
+alter table public.invitados drop constraint if exists telefonos_sugeridos_validos;
+alter table public.invitados add constraint telefonos_sugeridos_validos check (
+  jsonb_typeof(telefonos_sugeridos) = 'array' and jsonb_array_length(telefonos_sugeridos) <= 21
+  and not jsonb_path_exists(telefonos_sugeridos, '$[*] ? (@ != "" && !(@ like_regex "^(\\+?[0-9 ()-]{7,20}|(wa|ig):[A-Za-z0-9._]{1,35})$"))'));
