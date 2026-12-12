@@ -463,8 +463,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=25"></script>
-<script src="common.js?v=25"></script>
+<script src="config.js?v=26"></script>
+<script src="common.js?v=26"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -1424,7 +1424,7 @@ const CAMPOS = [
   ['Invitados que viajan', [['nota_viajeros', 'Nota para quienes vienen de otra ciudad o país', 'area', 800]]],
   ['Recepción (opcional)', [['recepcion_nombre', 'Lugar', 'text', 120], ['recepcion_direccion', 'Dirección', 'text', 200], ['recepcion_mapa_url', 'Enlace de Google Maps (https://…)', 'url']]],
   ['Vestimenta y regalos', [['vestimenta', 'Código de vestimenta', 'text', 80], ['vestimenta_detalle', 'Detalle (opcional)', 'text', 400], ['colores_reservados', 'Colores reservados (ej. blanco, verde y beige)', 'text', 200], ['regalos', 'Regalos / lluvia de sobres (opcional)', 'area', 600]]],
-  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number'], ['whatsapp_novios', 'WhatsApp de los novios para avisos (con 57, ej. 573184082667)', 'text', 15], ['dias_alerta', 'Días sin respuesta para alertar seguimiento', 'number']]]
+  ['Confirmaciones', [['fecha_limite_respuesta', 'Fecha límite para responder', 'date'], ['capacidad_total', 'Aforo total del evento (personas)', 'number'], ['nota_ingreso', 'Aviso de ingreso (iglesia libre, recepción solo para confirmados)', 'area', 800], ['whatsapp_novios', 'WhatsApp de los novios para avisos (con 57, ej. 573184082667)', 'text', 15], ['dias_alerta', 'Días sin respuesta para alertar seguimiento', 'number']]]
 ];
 function pEvento() {
   const primer = invs[0];

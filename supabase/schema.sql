@@ -851,3 +851,11 @@ alter table public.invitados drop constraint if exists telefonos_sugeridos_valid
 alter table public.invitados add constraint telefonos_sugeridos_validos check (
   jsonb_typeof(telefonos_sugeridos) = 'array' and jsonb_array_length(telefonos_sugeridos) <= 21
   and not jsonb_path_exists(telefonos_sugeridos, '$[*] ? (@ != "" && !(@ like_regex "^(\\+?[0-9 ()-]{7,20}|(wa|ig):[A-Za-z0-9._]{1,35})$"))'));
+
+-- =====================================================================
+--  Aviso de ingreso: iglesia libre, recepción solo para confirmados
+-- =====================================================================
+alter table public.evento add column if not exists nota_ingreso text not null default
+  'La ceremonia en la iglesia es de entrada libre. Para la fiesta de recepción, solo podrán ingresar las personas confirmadas en esta invitación. Por favor confirma tu asistencia y registra a cada uno de tus acompañantes: quienes no estén confirmados aquí no podrán ingresar a la recepción. ¡Gracias por tu comprensión!'
+  check (length(nota_ingreso) <= 800);
+-- evento_publico() incluye 'nota_ingreso' (ver migración nota_ingreso)

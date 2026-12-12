@@ -283,6 +283,10 @@ button,input,textarea,select{font:inherit;color:inherit}
 .respondido .grande{font-size:36px;color:var(--vino);line-height:1.1}
 .enviar{width:100%;margin-top:8px;min-height:54px;font-size:17px}
 .enviar[disabled]{opacity:.6}
+.aviso-ingreso{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fffaf0;border:1px solid var(--oro);border-left:5px solid var(--vino2);border-radius:14px;padding:14px 16px;margin:4px 0 18px;color:var(--ink)}
+.aviso-ingreso svg{flex:none;width:28px;height:28px;color:var(--vino2);margin-top:2px}
+.aviso-ingreso b{display:block;font-weight:500;color:var(--vino);margin-bottom:2px}
+.aviso-ingreso p{margin:0;font-size:15px;line-height:1.55;white-space:pre-line}
 .nota-tipos{font-size:14px;color:var(--suave);margin:6px 0 0;text-align:left}
 .persona{border:1px solid var(--linea);background:#fff;border-radius:16px;padding:4px 12px 12px;margin:10px 0}
 .persona .campo{margin:10px 0 8px}
@@ -307,6 +311,10 @@ button,input,textarea,select{font:inherit;color:inherit}
     <svg class="rama der" style="right:-6px;bottom:0"><use href="#olivo"/></svg>
     <h2><span class="escribe">¿Nos acompañas?</span></h2>
     <p id="rLimite" style="color:var(--suave)"></p>
+    <div class="aviso-ingreso" id="avisoIngreso" hidden role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l9 4v5c0 5-3.8 8.4-9 9-5.2-.6-9-4-9-9V7z"/><path d="M12 8v5M12 16.5v.5"/></svg>
+      <div><b>Importante sobre el ingreso</b><p id="avisoIngresoTxt"></p></div>
+    </div>
     <div id="rVista"></div>
     <div id="rSolicitud"></div>
   </section>
@@ -338,8 +346,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=25"></script>
-<script src="common.js?v=25"></script>
+<script src="config.js?v=26"></script>
+<script src="common.js?v=26"></script>
 <script>
 {
 const B = window.Boda, $ = (id) => document.getElementById(id);
@@ -437,6 +445,7 @@ function pintar() {
   if (ev.galeria_codigo) { $('secGaleria').hidden = false; $('lnkGaleria').href = B.enlaceGaleria(ev.galeria_codigo); }
   $('fNombres').textContent = `${nombreCorto(ev.novio)} & ${nombreCorto(ev.novia)}`;
   const p = ev.fecha.split('-'); $('fFecha').textContent = `${p[2]} · ${p[1]} · ${p[0]}`;
+  if (ev.nota_ingreso) { $('avisoIngreso').hidden = false; $('avisoIngresoTxt').textContent = ev.nota_ingreso; }
   $('rLimite').textContent = ev.fecha_limite_respuesta ? `Por favor confirma antes del ${B.fechaCorta(ev.fecha_limite_respuesta)}.` : 'Tu respuesta nos ayuda a preparar cada detalle.';
   pintarRsvp();
   pintarSolicitud();
@@ -513,6 +522,7 @@ function pintarRsvp() {
       <p ${si ? '' : 'style="white-space:pre-line;color:var(--ink);font-size:17px;line-height:1.6"'}>${si ? `Confirmaste la asistencia de <b>${inv.asistentes}</b> ${inv.asistentes === 1 ? 'persona' : 'personas'}.` : B.esc(datos.evento.mensaje_rechazo || 'Gracias por avisarnos. Te llevaremos en el corazón ese día.')}</p>
       ${si ? `<p style="color:var(--suave)">${Array.from({ length: inv.asistentes }, (_, k) => { const n = (inv.nombres_asistentes || [])[k] || (k === 0 ? 'Tú' : `Acompañante ${k}`), t = (inv.tipos_asistentes || [])[k]; return B.esc(n) + (t && t !== 'adulto' ? ` <span class="tipo-tag">${TIPO[t]}</span>` : ''); }).join(' · ')}</p>${(inv.tipos_asistentes || []).length ? `<p style="font-size:15px">${resumenTipos(inv.tipos_asistentes)}</p>` : ''}` : ''}
       ${si && inv.mesa ? `<p>Tu mesa: <b>${B.esc(inv.mesa)}</b></p>` : ''}
+      ${si && datos.evento.nota_ingreso ? `<p style="font-size:14px;color:var(--suave);margin-top:10px">Recuerda: a la recepción solo podrán ingresar las personas confirmadas aquí. Si alguien más necesita asistir, solicita más cupos antes de la fecha límite.</p>` : ''}
       ${inv.respondido_en ? `<p style="font-size:14px;color:var(--suave)">Respuesta registrada el ${B.esc(B.fechaHora(inv.respondido_en))}</p>` : ''}
       ${plazoAbierto() ? '<button class="btn claro" id="cambiar" type="button">Cambiar mi respuesta</button>' : ''}</div>`;
     const c = $('cambiar'); if (c) c.onclick = () => { editando = true; eleccion = si; cantidad = Math.max(1, inv.asistentes || max); pintarRsvp(); };
