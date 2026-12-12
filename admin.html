@@ -143,7 +143,8 @@ nav.tabs .sm{display:none}
 <!-- ============ Invitados ============ -->
 <style>
 .herr{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.herr input{flex:1 1 220px}.herr select{flex:0 1 170px;width:auto}
+.herr input{flex:1 1 220px}.herr select{flex:1 1 200px;width:auto}
+.filtros{margin-bottom:10px}.filtros summary{cursor:pointer;font-size:14px;color:var(--vino);font-weight:500;padding:6px 0;min-height:36px}
 .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
 .inv{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .inv .cab{display:flex;gap:8px;align-items:flex-start}.inv .cab b{font-size:16px;font-weight:500;margin-right:auto;overflow-wrap:anywhere}
@@ -152,6 +153,11 @@ nav.tabs .sm{display:none}
 .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--rubor2);color:var(--vino);white-space:nowrap}
 .chip.confirmado{background:var(--okf);color:var(--ok)}.chip.rechazado{background:var(--nof);color:var(--no)}.chip.pendiente{background:var(--penf);color:var(--pen)}
 .cuenta-lista{font-size:13px;color:var(--suave);margin:0 0 10px}
+.rapidos{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:thin}
+.rapidos button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linea);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer;min-height:38px;color:var(--ink)}
+.rapidos button b{font-weight:500;color:var(--vino)}
+.rapidos button[aria-pressed=true]{background:var(--vino);border-color:var(--vino);color:#fff}.rapidos button[aria-pressed=true] b{color:var(--oro2)}
+.grupo-t{grid-column:1/-1;font-size:20px;margin:8px 0 -2px;display:flex;gap:8px;align-items:baseline}.grupo-t span{font-family:Jost,sans-serif;font-size:13px;color:var(--suave);font-weight:400}
 </style>
 <section id="v-seguimiento" hidden>
   <div class="titulo-vista"><h2>Seguimiento</h2>
@@ -168,12 +174,21 @@ nav.tabs .sm{display:none}
     <button class="btn sec" id="bImportar">Importar</button>
     <button class="btn sec" id="bExportar">Exportar</button>
   </div>
+  <div class="rapidos" id="rapidos" aria-label="Accesos rápidos"></div>
   <div class="herr">
-    <input id="fBuscar" type="search" placeholder="Buscar por nombre, teléfono o acompañante">
-    <select id="fEstado"><option value="">Todos los estados</option><option value="pendiente">Pendientes</option><option value="confirmado">Confirmados</option><option value="rechazado">Rechazados</option></select>
-    <select id="fCategoria"><option value="">Todas las categorías</option></select>
-    <select id="fApertura"><option value="">Abiertas y sin abrir</option><option value="si">Ya la abrieron</option><option value="no">Sin abrir</option></select>
+    <input id="fBuscar" type="search" placeholder="Buscar por nombre, teléfono, acompañante o nota">
+    <select id="fOrden" aria-label="Ordenar por"><option value="recientes">Orden: recién agregados</option><option value="antiguos">Orden: más antiguos</option><option value="nombre">Orden: nombre A–Z</option><option value="nombreZ">Orden: nombre Z–A</option><option value="categoria">Orden: por categoría</option><option value="estado">Orden: por estado</option><option value="dias">Orden: más días sin respuesta</option><option value="apertura">Orden: abiertas recientemente</option><option value="respuesta">Orden: respuestas recientes</option><option value="cupos">Orden: más cupos</option></select>
   </div>
+  <details class="filtros" id="filtrosBox" open><summary id="filtrosSum">Filtros</summary>
+  <div class="herr" style="margin-top:8px">
+    <select id="fEstado" aria-label="Estado"><option value="">Todos los estados</option><option value="pendiente">Pendientes</option><option value="confirmado">Confirmados</option><option value="rechazado">No asisten</option></select>
+    <select id="fCategoria" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+    <select id="fEnvio" aria-label="Envío"><option value="">Enviadas y sin enviar</option><option value="sin">Sin enviar</option><option value="enviadas">Enviadas</option><option value="dias">Enviadas hace X días o más, sin respuesta</option><option value="hoy">Enviadas en los últimos X días</option><option value="conrec">Con recordatorio enviado</option><option value="sinrec">Enviadas sin recordatorio</option></select>
+    <label id="fDiasBox" class="ph" style="display:flex;align-items:center;gap:6px;margin:0" hidden>X = <input id="fDias" type="number" min="0" max="90" value="3" style="width:70px;padding:8px"> días</label>
+    <select id="fApertura" aria-label="Apertura"><option value="">Abiertas y sin abrir</option><option value="si">Ya abrieron el sobre</option><option value="no">Sin abrir</option><option value="sinresp">Abrieron pero no responden</option></select>
+    <select id="fExtra" aria-label="Más filtros"><option value="">Más filtros…</option><option value="solicitud">Con solicitud de cupos pendiente</option><option value="sintel">Sin WhatsApp</option><option value="sinmesa">Confirmados con personas sin mesa</option><option value="acomp">Acompañantes sin avisar</option><option value="ninos">Con niños o bebés</option><option value="restr">Con restricciones alimentarias</option><option value="mensaje">Con mensaje para los novios</option><option value="sinnombres">Sin nombres prediligenciados</option><option value="admin">Respuesta registrada por los novios</option></select>
+    <button type="button" class="btn sec peq" id="fLimpiar">Limpiar filtros</button>
+  </div></details>
   <p class="cuenta-lista" id="cuentaLista"></p>
   <div class="lista" id="lista"></div>
 </section>
@@ -448,8 +463,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=23"></script>
-<script src="common.js?v=23"></script>
+<script src="config.js?v=25"></script>
+<script src="common.js?v=25"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -719,22 +734,104 @@ function pResumen() {
 }
 
 // ---------- Invitados ----------
-function filtrados() {
-  const q = norm($('fBuscar').value), est = $('fEstado').value, cat = $('fCategoria').value, ap = $('fApertura').value;
-  return invs.filter((i) => (!est || i.estado === est) && (!cat || i.categoria === cat) && (!ap || (ap === 'si' ? i.aperturas > 0 : !i.aperturas))
-    && (!q || norm(i.nombre + ' ' + (i.telefono || '') + ' ' + (i.usuario || '') + ' ' + i.nombres_asistentes.join(' ') + ' ' + i.categoria).includes(q)));
+const FILTROS = ['fBuscar', 'fOrden', 'fEstado', 'fCategoria', 'fEnvio', 'fDias', 'fApertura', 'fExtra'];
+const diasTxt = (d) => d == null ? '' : d === 0 ? 'menos de un día' : d === 1 ? '1 día' : `${d} días`;
+const ultimoContacto = (i) => [i.enviado_en, i.ultimo_recordatorio].filter(Boolean).sort().pop() || null;
+const diasDesde = (f) => f ? Math.floor((Date.now() - new Date(f)) / 864e5) : null;
+const tieneSol = (i) => solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente');
+const acompPend = (i) => i.estado !== 'rechazado' && (i.telefonos_sugeridos || []).some((t, k) => k > 0 && t && !(i.avisos_acompanantes || {})[k]);
+const sinMesaConf = (i) => i.estado === 'confirmado' && Array.from({ length: i.asistentes }, (_, k) => mesaDe(i, k)).some((m) => !m);
+function cumple(i, f) {
+  const X = Math.max(0, parseInt(f.fDias, 10) || 0), d = diasDesde(ultimoContacto(i));
+  if (f.fEstado && i.estado !== f.fEstado) return false;
+  if (f.fCategoria && i.categoria !== f.fCategoria) return false;
+  switch (f.fEnvio) {
+    case 'sin': if (i.enviado_en) return false; break;
+    case 'enviadas': if (!i.enviado_en) return false; break;
+    case 'dias': if (!i.enviado_en || i.estado !== 'pendiente' || d < X) return false; break;
+    case 'hoy': if (!i.enviado_en || diasDesde(i.enviado_en) > X) return false; break;
+    case 'conrec': if (!i.recordatorios) return false; break;
+    case 'sinrec': if (!i.enviado_en || i.recordatorios) return false; break;
+  }
+  switch (f.fApertura) {
+    case 'si': if (!i.aperturas) return false; break;
+    case 'no': if (i.aperturas) return false; break;
+    case 'sinresp': if (!i.aperturas || i.estado !== 'pendiente') return false; break;
+  }
+  switch (f.fExtra) {
+    case 'solicitud': if (!tieneSol(i)) return false; break;
+    case 'sintel': if (i.telefono) return false; break;
+    case 'sinmesa': if (!sinMesaConf(i)) return false; break;
+    case 'acomp': if (!acompPend(i)) return false; break;
+    case 'ninos': if (!(i.estado === 'confirmado' && (i.tipos_asistentes || []).some((t) => t === 'nino' || t === 'bebe'))) return false; break;
+    case 'restr': if (!i.restricciones) return false; break;
+    case 'mensaje': if (!i.mensaje_invitado) return false; break;
+    case 'sinnombres': if ((i.nombres_sugeridos || []).some(Boolean)) return false; break;
+    case 'admin': if (i.respuesta_origen !== 'admin') return false; break;
+  }
+  const q = norm(f.fBuscar);
+  return !q || norm([i.nombre, i.telefono, i.categoria, i.notas, (i.nombres_asistentes || []).join(' '), (i.nombres_sugeridos || []).join(' ')].join(' ')).includes(q);
 }
+const valoresFiltro = () => Object.fromEntries(FILTROS.map((id) => [id, $(id).value]));
+function ordenar(l, o) {
+  const t = (x) => x ? new Date(x).getTime() : 0, nom = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
+  const ORD = { pendiente: 0, confirmado: 1, rechazado: 2 };
+  const f = {
+    recientes: (a, b) => t(b.creado_en) - t(a.creado_en) || nom(a, b), antiguos: (a, b) => t(a.creado_en) - t(b.creado_en) || nom(a, b),
+    nombre: nom, nombreZ: (a, b) => nom(b, a), categoria: (a, b) => a.categoria.localeCompare(b.categoria, 'es') || nom(a, b),
+    estado: (a, b) => ORD[a.estado] - ORD[b.estado] || nom(a, b),
+    dias: (a, b) => { const da = a.estado === 'pendiente' && a.enviado_en ? diasDesde(ultimoContacto(a)) : -1, db = b.estado === 'pendiente' && b.enviado_en ? diasDesde(ultimoContacto(b)) : -1; return db - da || nom(a, b); },
+    apertura: (a, b) => t(b.ultima_apertura) - t(a.ultima_apertura) || nom(a, b), respuesta: (a, b) => t(b.respondido_en) - t(a.respondido_en) || nom(a, b),
+    cupos: (a, b) => b.acompanantes_max - a.acompanantes_max || nom(a, b)
+  }[o] || nom;
+  return [...l].sort(f);
+}
+function filtrados() { const f = valoresFiltro(); return ordenar(invs.filter((i) => cumple(i, f)), f.fOrden); }
+const RAPIDOS = [
+  ['Todos', {}], ['Sin enviar', { fEnvio: 'sin' }], ['Sin abrir', { fEnvio: 'enviadas', fApertura: 'no' }],
+  ['Abrieron y no responden', { fApertura: 'sinresp' }], ['Sin respuesta X días', { fEnvio: 'dias', fOrden: 'dias' }],
+  ['Confirmados', { fEstado: 'confirmado' }], ['No asisten', { fEstado: 'rechazado' }], ['Confirmados sin mesa', { fExtra: 'sinmesa' }],
+  ['Solicitan cupos', { fExtra: 'solicitud' }], ['Acompañantes sin avisar', { fExtra: 'acomp' }], ['Sin WhatsApp', { fExtra: 'sintel' }]
+];
+function pRapidos() {
+  const f = valoresFiltro(), base = { fBuscar: '', fEstado: '', fCategoria: '', fEnvio: '', fApertura: '', fExtra: '', fDias: f.fDias };
+  $('rapidos').innerHTML = RAPIDOS.map(([n, v], k) => {
+    const cfg = { ...base, ...v }, n2 = invs.filter((i) => cumple(i, cfg)).length;
+    const activo = ['fBuscar', 'fEstado', 'fCategoria', 'fEnvio', 'fApertura', 'fExtra'].every((id) => (cfg[id] || '') === (f[id] || ''));
+    return `<button type="button" data-r="${k}" aria-pressed="${activo}">${esc(n.replace('X', f.fDias || 0))} <b>${n2}</b></button>`;
+  }).join('');
+}
+function guardarFiltros() { try { localStorage.setItem('filtrosInv', JSON.stringify(valoresFiltro())); } catch {} }
+function cargarFiltros() { try { const f = JSON.parse(localStorage.getItem('filtrosInv') || 'null'); if (f) FILTROS.forEach((id) => { if (f[id] != null && id !== 'fCategoria') $(id).value = f[id]; }); return f; } catch { return null; } }
+const filtrosGuardados = cargarFiltros();
+if (matchMedia('(max-width: 700px)').matches) $('filtrosBox').open = false;
+$('rapidos').onclick = (e) => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  const v = RAPIDOS[+b.dataset.r][1];
+  ['fBuscar', 'fEstado', 'fCategoria', 'fEnvio', 'fApertura', 'fExtra'].forEach((id) => { $(id).value = v[id] || ''; });
+  if (v.fOrden) $('fOrden').value = v.fOrden;
+  guardarFiltros(); pInvitados();
+};
+$('fLimpiar').onclick = () => { ['fBuscar', 'fEstado', 'fCategoria', 'fEnvio', 'fApertura', 'fExtra'].forEach((id) => { $(id).value = ''; }); $('fOrden').value = 'recientes'; guardarFiltros(); pInvitados(); };
 function categorias() { return [...new Set(invs.map((i) => i.categoria))].sort((a, b) => a.localeCompare(b, 'es')); }
+let catInicial = filtrosGuardados?.fCategoria || '';
 function pInvitados() {
-  const sel = $('fCategoria'), cur = sel.value;
+  const sel = $('fCategoria'), cur = sel.value || catInicial; catInicial = '';
   sel.innerHTML = '<option value="">Todas las categorías</option>' + categorias().map((c) => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  const l = filtrados();
-  $('cuentaLista').textContent = `${l.length} de ${invs.length} invitaciones · ${l.reduce((a, i) => a + i.acompanantes_max + 1, 0)} personas`;
-  $('lista').innerHTML = l.length ? l.map((i) => `<article class="inv" data-id="${esc(i.id)}">
+  $('fDiasBox').hidden = !['dias', 'hoy'].includes($('fEnvio').value);
+  pRapidos();
+  const l = filtrados(), o = $('fOrden').value, agrupar = o === 'categoria' || o === 'estado';
+  const activos = ['fBuscar', 'fEstado', 'fCategoria', 'fEnvio', 'fApertura', 'fExtra'].filter((id) => $(id).value).length;
+  $('filtrosSum').textContent = activos ? `Filtros · ${activos} ${activos === 1 ? 'activo' : 'activos'}` : 'Filtros';
+  $('cuentaLista').textContent = `${l.length} de ${invs.length} invitaciones · ${l.reduce((a, i) => a + i.acompanantes_max + 1, 0)} personas${activos ? ` · ${activos} ${activos === 1 ? 'filtro activo' : 'filtros activos'}` : ''}`;
+  let grupo = null;
+  const cab = (i) => { if (!agrupar) return ''; const g = o === 'categoria' ? i.categoria : ESTADO[i.estado]; if (g === grupo) return ''; grupo = g; const n = l.filter((x) => (o === 'categoria' ? x.categoria : ESTADO[x.estado]) === g); return `<h3 class="grupo-t">${esc(g)} <span>${n.length} ${n.length === 1 ? 'invitación' : 'invitaciones'} · ${n.reduce((a, x) => a + x.acompanantes_max + 1, 0)} personas</span></h3>`; };
+  $('lista').innerHTML = l.length ? l.map((i) => `${cab(i)}<article class="inv" data-id="${esc(i.id)}">
     <div class="cab"><button class="nombre-ficha" data-a="ficha" title="Abrir ficha">${esc(i.nombre)}</button>${solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente') ? `<span class="chip pendiente">Pide +${solicitudes.find((x) => x.invitado_id === i.id && x.estado === 'pendiente').cantidad}</span>` : ''}<span class="chip ${i.estado}">${ESTADO[i.estado]}${i.estado === 'confirmado' ? ' · ' + i.asistentes : ''}</span></div>
     <div class="meta">${esc(i.categoria)} · ${i.acompanantes_max + 1} ${i.acompanantes_max ? 'cupos' : 'cupo'}${contactoDe(i) ? ' · ' + esc(verContacto(contactoDe(i))) : ''}${resumenMesas(i) ? ' · ' + esc(resumenMesas(i)) : ''}</div>
     ${i.estado !== 'confirmado' && (i.nombres_sugeridos || []).some(Boolean) ? `<div class="meta">Para: ${i.nombres_sugeridos.filter(Boolean).map(esc).join(', ')}</div>` : ''}
-    <div class="meta">${i.aperturas ? `Abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'} · última ${esc(B.fechaHora(i.ultima_apertura))}` : i.enviado_en ? 'Enviada, aún sin abrir' : 'Sin enviar'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
+    <div class="meta">${i.enviado_en ? `Enviada hace ${diasTxt(diasDesde(i.enviado_en))}${i.recordatorios ? ` · ${i.recordatorios} recordatorio(s), último hace ${diasTxt(diasDesde(i.ultimo_recordatorio))}` : ''}` : 'Sin enviar'} · ${i.aperturas ? `abierta ${i.aperturas} ${i.aperturas === 1 ? 'vez' : 'veces'}` : 'sin abrir'}${i.respondido_en ? ` · respondió ${esc(B.fechaHora(i.respondido_en))}` : ''}</div>
+    <div class="meta" style="font-size:12px">Agregada ${esc(B.fechaHora(i.creado_en))}</div>
     ${i.estado === 'confirmado' ? `<div class="meta">${personas(i).map((p, k) => esc(p.nombre || (k === 0 ? 'Titular' : 'Acompañante ' + k)) + (p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : '')).join(', ')}</div>` : ''}
     <div class="acc">
       ${contactoDe(i) ? `<a class="btn wa peq" data-a="wa" href="${esc(urlWa(i, false))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn wa peq" data-a="copiarMsg" title="Copia el mensaje con el enlace para pegarlo en otro chat">Copiar mensaje</button>`}
@@ -745,7 +842,7 @@ function pInvitados() {
     </div></article>`).join('')
     : `<p class="vacio">${invs.length ? 'Ningún invitado coincide con el filtro.' : 'Aún no hay invitados. Crea el primero o importa tu lista desde Excel.'}</p>`;
 }
-['fBuscar', 'fEstado', 'fCategoria', 'fApertura'].forEach((id) => $(id).addEventListener('input', pInvitados));
+FILTROS.forEach((id) => $(id).addEventListener('input', () => { guardarFiltros(); pInvitados(); }));
 $('lista').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const i = invs.find((x) => x.id === b.closest('.inv').dataset.id); if (!i) return;
