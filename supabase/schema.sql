@@ -859,3 +859,54 @@ alter table public.evento add column if not exists nota_ingreso text not null de
   'La ceremonia en la iglesia es de entrada libre. Para la fiesta de recepción, solo podrán ingresar las personas confirmadas en esta invitación. Por favor confirma tu asistencia y registra a cada uno de tus acompañantes: quienes no estén confirmados aquí no podrán ingresar a la recepción. ¡Gracias por tu comprensión!'
   check (length(nota_ingreso) <= 800);
 -- evento_publico() incluye 'nota_ingreso' (ver migración nota_ingreso)
+
+-- =====================================================================
+--  Mesas giratorias y bebés sin silla
+-- =====================================================================
+alter table public.mesas add column if not exists rotacion numeric not null default 0 check (rotacion >= 0 and rotacion < 360);
+
+create or replace function public.intercambiar_mesas(p_a uuid, p_b uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare a mesas; b mesas;
+begin
+  if not public.es_admin() then raise exception 'NO_AUTORIZADO'; end if;
+  select * into a from mesas where id = p_a for update;
+  select * into b from mesas where id = p_b for update;
+  if a.id is null or b.id is null then raise exception 'MESA_NO_EXISTE'; end if;
+  update mesas set pos_x = b.pos_x, pos_y = b.pos_y, orden = b.orden, rotacion = b.rotacion where id = a.id;
+  update mesas set pos_x = a.pos_x, pos_y = a.pos_y, orden = a.orden, rotacion = a.rotacion where id = b.id;
+end $$;
+revoke execute on function public.intercambiar_mesas(uuid, uuid) from public, anon;
+grant execute on function public.intercambiar_mesas(uuid, uuid) to authenticated;
+
+-- Sillas ocupadas: personas asignadas que no son bebés
+create or replace function public.sillas_en_mesa(p_mesa text, p_excluir uuid)
+returns int language sql stable security definer set search_path = public as $$
+  select count(*)::int from invitados i, jsonb_array_elements_text(i.mesas_asistentes) with ordinality e(x, n)
+   where i.id is distinct from p_excluir and e.x = p_mesa and coalesce(i.tipos_asistentes ->> (n::int - 1), '') <> 'bebe'
+$$;
+revoke execute on function public.sillas_en_mesa(text, uuid) from public, anon, authenticated;
+
+create or replace function public.validar_mesas_asistentes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_m text; v_cap int; v_usados int; v_nuevos int;
+begin
+  if new.estado <> 'confirmado' then
+    new.mesas_asistentes := '[]'::jsonb;
+  elsif jsonb_array_length(new.mesas_asistentes) > new.asistentes then
+    select coalesce(jsonb_agg(x order by n), '[]'::jsonb) into new.mesas_asistentes
+      from jsonb_array_elements(new.mesas_asistentes) with ordinality t(x, n) where n <= new.asistentes;
+  end if;
+  if tg_op = 'INSERT' or new.mesas_asistentes is distinct from old.mesas_asistentes or new.tipos_asistentes is distinct from old.tipos_asistentes then
+    for v_m in select distinct x from jsonb_array_elements_text(new.mesas_asistentes) t(x) where x is not null and x <> '' loop
+      select capacidad into v_cap from mesas where id::text = v_m;
+      if v_cap is null then raise exception 'MESA_NO_EXISTE'; end if;
+      v_usados := public.sillas_en_mesa(v_m, new.id);
+      select count(*) into v_nuevos from jsonb_array_elements_text(new.mesas_asistentes) with ordinality e(x, n)
+        where e.x = v_m and coalesce(new.tipos_asistentes ->> (n::int - 1), '') <> 'bebe';
+      if v_usados + v_nuevos > v_cap then raise exception 'MESA_LLENA' using hint = greatest(v_cap - v_usados, 0)::text; end if;
+    end loop;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.validar_mesas_asistentes() from public, anon, authenticated;

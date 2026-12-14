@@ -249,7 +249,11 @@ nav.tabs .sm{display:none}
 .salon .t.principal{border-color:var(--oro);border-width:3px;background:#fffdf5}
 .salon .t.llena{background:var(--vino2);color:#fff}
 .salon .t.sel,.salon .el.sel{outline:3px solid var(--oro);outline-offset:3px}
-.salon .t.destino{outline:3px dashed var(--oro);outline-offset:4px;transform:translate(-50%,-50%) scale(1.08)}
+.salon .t,.salon .el{transform:translate(-50%,-50%) rotate(var(--r,0deg))}
+.salon .t:not(.rect)>div{transform:rotate(calc(-1 * var(--r,0deg)))}
+.salon .t.rect>div,.salon .el>span{transform:rotate(var(--rt,0deg));white-space:nowrap}
+.salon .t.destino{outline:3px dashed var(--oro);outline-offset:4px;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1.08)}
+.giro{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}.giro label{margin:0 4px 0 0}.giro input[type=range]{flex:1 1 140px;width:auto;padding:0}.giro output{min-width:40px;font-variant-numeric:tabular-nums;color:var(--vino);font-weight:500}
 .salon .t.arrastrando,.salon .el.arrastrando{cursor:grabbing;z-index:5;opacity:.9}
 .salon .t b{font-weight:600;font-size:clamp(9px,1.25vw,14px);display:block;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .salon .t span{font-size:clamp(8px,1vw,12px);opacity:.85}
@@ -463,8 +467,8 @@ dialog .pie{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="config.js?v=26"></script>
-<script src="common.js?v=26"></script>
+<script src="config.js?v=27"></script>
+<script src="common.js?v=27"></script>
 <script>
 {
 const B = window.Boda, sb = B.sb, esc = B.esc, $ = (id) => document.getElementById(id);
@@ -498,9 +502,10 @@ const contarTipos = (lista) => { const c = { adulto: 0, nino: 0, bebe: 0, sin: 0
 const textoTipos = (c) => [[c.adulto, 'adulto', 'adultos'], [c.nino, 'niño', 'niños'], [c.bebe, 'bebé', 'bebés'], [c.sin, 'sin dato', 'sin dato']].filter(([n]) => n).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(' · ');
 const personas = (i) => Array.from({ length: i.asistentes }, (_, k) => ({ nombre: (i.nombres_asistentes || [])[k] || '', tipo: (i.tipos_asistentes || [])[k] || '' }));
 const mesaDe = (i, k) => (i.estado === 'confirmado' && (i.mesas_asistentes || [])[k]) || null;
-const ocupacion = (mid) => invs.reduce((a, i) => a + (i.mesas_asistentes || []).filter((x) => x === mid).length, 0);
+const ocupacion = (mid) => invs.reduce((a, i) => a + (i.mesas_asistentes || []).filter((x, k) => x === mid && (i.tipos_asistentes || [])[k] !== 'bebe').length, 0);
+const esBebe = (p) => p.tipo === 'bebe';
 const personasConf = () => { const out = []; invs.filter((i) => i.estado === 'confirmado').forEach((i) => { for (let k = 0; k < i.asistentes; k++) out.push({ i, k, nombre: (i.nombres_asistentes || [])[k] || (k === 0 ? i.nombre : `Acompañante ${k} de ${i.nombre}`), tipo: (i.tipos_asistentes || [])[k] || '', mesa: mesaDe(i, k) }); }); return out; };
-const porAsignar = () => personasConf().filter((p) => !p.mesa);
+const porAsignar = () => personasConf().filter((p) => !p.mesa && !esBebe(p));
 const resumenMesas = (i) => { const n = {}; for (let k = 0; k < i.asistentes; k++) { const m = mesaDe(i, k); if (m) n[nombreMesa(m)] = (n[nombreMesa(m)] || 0) + 1; } return Object.entries(n).map(([m, c]) => i.asistentes > 1 ? `${m} (${c})` : m).join(', '); };
 const nombreMesa = (id) => mesas.find((m) => m.id === id)?.nombre || '';
 
@@ -740,7 +745,7 @@ const ultimoContacto = (i) => [i.enviado_en, i.ultimo_recordatorio].filter(Boole
 const diasDesde = (f) => f ? Math.floor((Date.now() - new Date(f)) / 864e5) : null;
 const tieneSol = (i) => solicitudes.some((x) => x.invitado_id === i.id && x.estado === 'pendiente');
 const acompPend = (i) => i.estado !== 'rechazado' && (i.telefonos_sugeridos || []).some((t, k) => k > 0 && t && !(i.avisos_acompanantes || {})[k]);
-const sinMesaConf = (i) => i.estado === 'confirmado' && Array.from({ length: i.asistentes }, (_, k) => mesaDe(i, k)).some((m) => !m);
+const sinMesaConf = (i) => i.estado === 'confirmado' && Array.from({ length: i.asistentes }, (_, k) => k).some((k) => !mesaDe(i, k) && (i.tipos_asistentes || [])[k] !== 'bebe');
 function cumple(i, f) {
   const X = Math.max(0, parseInt(f.fDias, 10) || 0), d = diasDesde(ultimoContacto(i));
   if (f.fEstado && i.estado !== f.fEstado) return false;
@@ -1193,25 +1198,26 @@ function opcionesMesa(sel, necesita = 1) {
   return mesas.map((m) => { const libre = m.capacidad - ocupacion(m.id) + (sel === m.id ? 1 : 0); return `<option value="${esc(m.id)}" ${sel === m.id ? 'selected' : ''} ${libre < necesita && sel !== m.id ? 'disabled' : ''}>${esc(m.nombre)} · ${Math.max(0, libre - (sel === m.id ? 1 : 0))} libres</option>`; }).join('');
 }
 function pMesas() {
-  const ps = personasConf(), pend = ps.filter((p) => !p.mesa), tot = mesas.reduce((a, m) => a + m.capacidad, 0), asig = ps.length - pend.length;
+  const todos = personasConf(), ps = todos.filter((p) => !esBebe(p)), bebes = todos.filter(esBebe), pend = ps.filter((p) => !p.mesa), tot = mesas.reduce((a, m) => a + m.capacidad, 0), asig = ps.length - pend.length;
   const kp = (cls, n, l) => `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
-  $('mResumen').innerHTML = kp('', mesas.length, 'Mesas') + kp('', tot, 'Puestos') + kp('ok', asig, 'Personas ubicadas') + kp(pend.length ? 'pen' : 'ok', pend.length, 'Por asignar') + kp('oro', Math.max(0, tot - asig), 'Puestos libres');
+  $('mResumen').innerHTML = kp('', mesas.length, 'Mesas') + kp('', tot, 'Puestos') + kp('ok', asig, 'Personas ubicadas') + kp(pend.length ? 'pen' : 'ok', pend.length, 'Por asignar') + kp('oro', Math.max(0, tot - asig), 'Puestos libres') + (bebes.length ? kp('', bebes.length, 'Bebés (sin silla)') : '');
   // Pendientes por asignar, agrupados por invitación
   const grupos = {}; pend.forEach((p) => (grupos[p.i.id] ||= []).push(p));
   $('pendMesa').style.cssText = pend.length ? 'margin-bottom:14px;border-color:#e6c27a;background:#fffaf0' : 'margin-bottom:14px';
   $('pendMesa').innerHTML = `<h3 style="margin:0">${pend.length ? `${pend.length} ${pend.length === 1 ? 'persona confirmada por asignar' : 'personas confirmadas por asignar'}` : 'Todas las personas confirmadas tienen mesa'}</h3>
-    <p class="ph" style="margin:4px 0 0">${pend.length ? 'Cuando alguien confirma aparece aquí. Asigna a cada persona o a toda la invitación de una vez.' : ps.length ? 'Cuando alguien más confirme, aparecerá aquí.' : 'Aún no hay confirmaciones.'}</p>
+    <p class="ph" style="margin:4px 0 0">${pend.length ? 'Cuando alguien confirma aparece aquí. Asigna a cada persona o a toda la invitación de una vez. Los bebés no ocupan silla y se ubican solos con su familia.' : ps.length ? 'Cuando alguien más confirme, aparecerá aquí.' : 'Aún no hay confirmaciones.'}</p>
     ${Object.values(grupos).map((g) => { const i = g[0].i; return `<div class="grupo-p" data-id="${esc(i.id)}">
       <div class="gcab"><button class="nombre-ficha" type="button" data-ficha="${esc(i.id)}">${esc(i.nombre)}</button>${g.length > 1 && mesas.length ? `<select data-todos aria-label="Asignar toda la invitación"><option value="">Todos a…</option>${opcionesMesa(null, g.length)}</select>` : ''}</div>
       ${g.map((p) => `<div class="pers" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''}</span>${mesas.length ? `<select data-mesa aria-label="Mesa para ${esc(p.nombre)}"><option value="">Asignar mesa…</option>${opcionesMesa(null)}</select>` : '<span class="ph">Crea una mesa primero</span>'}</div>`).join('')}</div>`; }).join('')}`;
   // Mesas
   $('mesas').innerHTML = mesas.length ? mesas.map((m) => {
-    const mi = ps.filter((p) => p.mesa === m.id), oc = mi.length;
+    const mi = ps.filter((p) => p.mesa === m.id), oc = mi.length, bb = bebes.filter((p) => p.mesa === m.id);
     return `<div class="mesa" data-id="${esc(m.id)}"><div class="cab"><h3>${esc(m.nombre)}</h3><span class="num">${oc}/${m.capacidad}</span>
       <button class="x" data-a="editar" aria-label="Editar ${esc(m.nombre)}" title="Cambiar nombre o puestos">✎</button><button class="x" data-a="borrar" aria-label="Eliminar ${esc(m.nombre)}" title="Eliminar">×</button></div>
       <div class="ocup ${oc >= m.capacidad ? 'lleno' : ''}"><i style="width:${Math.min(100, oc / m.capacidad * 100)}%"></i></div>
       <div class="lista-p">${mi.length ? mi.map((p) => `<div class="miembro" data-inv="${esc(p.i.id)}" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''}<br><span class="ph" style="font-size:12px">${esc(p.i.nombre)}</span></span>
-        <select data-mover aria-label="Mover a otra mesa" style="width:auto;max-width:120px;padding:5px 6px;font-size:13px">${opcionesMesa(m.id)}</select><button class="x" data-a="quitar" aria-label="Quitar de la mesa" title="Quitar">×</button></div>`).join('') : `<p class="ph" style="margin:6px 0">${m.capacidad} puestos libres</p>`}</div></div>`;
+        <select data-mover aria-label="Mover a otra mesa" style="width:auto;max-width:120px;padding:5px 6px;font-size:13px">${opcionesMesa(m.id)}</select><button class="x" data-a="quitar" aria-label="Quitar de la mesa" title="Quitar">×</button></div>`).join('') : `<p class="ph" style="margin:6px 0">${m.capacidad} puestos libres</p>`}
+      ${bb.length ? `<div class="ph" style="font-size:13px;margin-top:6px">👶 ${bb.map((p) => esc(p.nombre)).join(', ')} · sin silla</div>` : ''}</div></div>`;
   }).join('') : '<p class="vacio">No hay mesas. Créalas en "Agregar mesas".</p>';
   document.querySelectorAll('#v-mesas [data-ficha]').forEach((x) => x.onclick = () => abrirFicha(x.dataset.ficha));
   pPlano();
@@ -1235,11 +1241,11 @@ function pPlano() {
   const sinPos = mesas.filter((m) => m.pos_x == null || m.pos_y == null), auto = sinPos.length ? posAuto(mesas) : {};
   const ps = personasConf();
   const html = mesas.map((m) => {
-    const [x, y] = m.pos_x != null && m.pos_y != null ? [+m.pos_x, +m.pos_y] : auto[m.id], oc = ps.filter((p) => p.mesa === m.id).length, t = tamMesa(m);
+    const [x, y] = m.pos_x != null && m.pos_y != null ? [+m.pos_x, +m.pos_y] : auto[m.id], oc = ps.filter((p) => p.mesa === m.id && !esBebe(p)).length, t = tamMesa(m), rot = +m.rotacion || 0;
     return `<div class="t ${m.forma === 'rectangular' ? 'rect' : ''} ${m.principal ? 'principal' : ''} ${oc >= m.capacidad ? 'llena' : ''} ${selPlano?.t === 'm' && selPlano.id === m.id ? 'sel' : ''}" data-m="${esc(m.id)}" role="button" tabindex="0" aria-label="${esc(m.nombre)}, ${oc} de ${m.capacidad}"
-      style="left:${x}%;top:${y}%;--w:${t.w.toFixed(2)};${t.h ? `--h:${(t.h * 100 / 75).toFixed(2)};` : ''}"><div><b>${esc(m.nombre)}</b><span>${oc}/${m.capacidad}</span></div></div>`;
+      style="left:${x}%;top:${y}%;--r:${rot}deg;--rt:${rot > 90 && rot <= 270 ? 180 : 0}deg;--w:${t.w.toFixed(2)};${t.h ? `--h:${(t.h * 100 / 75).toFixed(2)};` : ''}"><div><b>${esc(m.nombre)}</b><span>${oc}/${m.capacidad}</span></div></div>`;
   }).join('') + (ev.plano_elementos || []).map((e, i) => { const d = ELEM[e.tipo] || ELEM.otro;
-    return `<div class="el ${e.tipo === 'pista' ? 'pista' : ''} ${selPlano?.t === 'e' && selPlano.i === i ? 'sel' : ''}" data-e="${i}" role="button" tabindex="0" style="left:${e.x}%;top:${e.y}%;width:${e.w || d[1]}%;height:${(e.h || d[2]) * 100 / 75}%">${esc(e.nombre || d[0])}</div>`; }).join('');
+    return `<div class="el ${e.tipo === 'pista' ? 'pista' : ''} ${selPlano?.t === 'e' && selPlano.i === i ? 'sel' : ''}" data-e="${i}" role="button" tabindex="0" style="left:${e.x}%;top:${e.y}%;--r:${+e.r || 0}deg;--rt:${(+e.r || 0) > 90 && (+e.r || 0) <= 270 ? 180 : 0}deg;width:${e.w || d[1]}%;height:${(e.h || d[2]) * 100 / 75}%"><span>${esc(e.nombre || d[0])}</span></div>`; }).join('');
   $('salon').innerHTML = html || '<p class="vacio" style="position:absolute;inset:0;display:grid;place-items:center">Agrega mesas para verlas en el plano.</p>';
   if (sinPos.length) guardarPosiciones(sinPos.map((m) => ({ id: m.id, x: auto[m.id][0], y: auto[m.id][1] })));
   pDetalle();
@@ -1254,19 +1260,36 @@ async function guardarElementos(arr) {
   const { data, error } = await sb.from('evento').update({ plano_elementos: arr }).eq('id', 1).select().single();
   if (error) { fallo(error); return false; } ev = data; return true;
 }
+function giroHtml(r) {
+  return `<div class="giro"><label for="giroR">Girar</label>
+    <button type="button" class="btn sec peq" data-g="-15" aria-label="Girar 15 grados a la izquierda">⟲ 15°</button>
+    <input id="giroR" type="range" min="0" max="345" step="15" value="${r}" aria-label="Ángulo">
+    <button type="button" class="btn sec peq" data-g="15" aria-label="Girar 15 grados a la derecha">15° ⟳</button>
+    <button type="button" class="btn sec peq" data-g="90">90°</button><button type="button" class="btn sec peq" data-g="0">Recta</button>
+    <output id="giroTxt">${r}°</output></div>`;
+}
+function enlazarGiro(guardar) {
+  const rg = $('giroR'); if (!rg) return;
+  const n = (v) => ((Math.round(v / 15) * 15) % 360 + 360) % 360;
+  let t; const aplicar = (v, ya) => { v = n(v); rg.value = v; $('giroTxt').textContent = v + '°'; const el = $('salon').querySelector('.sel'); if (el) { el.style.setProperty('--r', v + 'deg'); el.style.setProperty('--rt', (v > 90 && v <= 270 ? 180 : 0) + 'deg'); } clearTimeout(t); t = setTimeout(() => guardar(v), ya ? 0 : 400); };
+  rg.oninput = () => aplicar(+rg.value);
+  $('detMesa').querySelectorAll('[data-g]').forEach((b) => b.onclick = () => aplicar(b.dataset.g === '0' ? 0 : +rg.value + +b.dataset.g, true));
+}
 function pDetalle() {
   const box = $('detMesa');
   if (selPlano?.t === 'e') {
     const e = (ev.plano_elementos || [])[selPlano.i]; if (!e) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="card fila-form"><div><label for="elNom">Nombre del elemento</label><input id="elNom" maxlength="40" value="${esc(e.nombre || (ELEM[e.tipo] || ELEM.otro)[0])}"></div>
       <div style="flex:0 1 90px"><label for="elW">Ancho %</label><input id="elW" type="number" min="4" max="60" value="${e.w || (ELEM[e.tipo] || ELEM.otro)[1]}"></div><div style="flex:0 1 90px"><label for="elH">Alto %</label><input id="elH" type="number" min="3" max="60" value="${e.h || (ELEM[e.tipo] || ELEM.otro)[2]}"></div>
-      <button type="button" class="btn peq" id="elOk">Guardar</button><button type="button" class="btn peligro peq" id="elDel">Quitar del plano</button></div>`;
+      <button type="button" class="btn peq" id="elOk">Guardar</button><button type="button" class="btn peligro peq" id="elDel">Quitar del plano</button></div>
+      <div class="card" style="margin-top:8px">${giroHtml(+e.r || 0)}</div>`;
+    enlazarGiro(async (r) => { const arr = [...ev.plano_elementos]; arr[selPlano.i] = { ...arr[selPlano.i], r }; if (await guardarElementos(arr)) pPlano(); });
     $('elOk').onclick = async () => { const arr = [...ev.plano_elementos]; arr[selPlano.i] = { ...e, nombre: $('elNom').value.trim().slice(0, 40), w: Math.max(4, Math.min(60, +$('elW').value || 10)), h: Math.max(3, Math.min(60, +$('elH').value || 8)) }; if (await guardarElementos(arr)) { pPlano(); toast('Elemento actualizado'); } };
     $('elDel').onclick = async () => { const arr = ev.plano_elementos.filter((_, k) => k !== selPlano.i); selPlano = null; if (await guardarElementos(arr)) pPlano(); };
     return;
   }
   const m = selPlano?.t === 'm' && mesas.find((x) => x.id === selPlano.id); if (!m) { box.innerHTML = ''; return; }
-  const mi = personasConf().filter((p) => p.mesa === m.id);
+  const mi = personasConf().filter((p) => p.mesa === m.id), sillas = mi.filter((p) => !esBebe(p)).length;
   box.innerHTML = `<div class="card"><div class="fila-form">
       <div><label for="dmNom">Nombre</label><input id="dmNom" maxlength="60" value="${esc(m.nombre)}"></div>
       <div style="flex:0 1 90px"><label for="dmCap">Puestos</label><input id="dmCap" type="number" min="1" max="60" value="${m.capacidad}"></div>
@@ -1274,8 +1297,9 @@ function pDetalle() {
       <label class="interruptor" style="font-size:14px;flex:0 1 auto;align-self:center"><input type="checkbox" id="dmPri" ${m.principal ? 'checked' : ''}> Mesa principal</label>
       <button type="button" class="btn peq" id="dmOk">Guardar</button></div>
     <div class="fila-form" style="margin-top:10px"><div><label for="dmSwap">Intercambiar ubicación con</label><select id="dmSwap"><option value="">Elegir mesa…</option>${mesas.filter((x) => x.id !== m.id).map((x) => `<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('')}</select></div></div>
-    <h3 style="font-size:20px;margin:14px 0 4px">${esc(m.nombre)} · ${mi.length}/${m.capacidad}</h3>
-    ${mi.length ? mi.map((p) => `<div class="miembro" data-inv="${esc(p.i.id)}" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}</span>` : ''} <span class="ph" style="font-size:12px">· ${esc(p.i.nombre)}</span></span><button class="x" type="button" data-quitar aria-label="Quitar de la mesa">×</button></div>`).join('') : '<p class="ph" style="margin:0">Nadie asignado todavía.</p>'}</div>`;
+    ${giroHtml(+m.rotacion || 0)}
+    <h3 style="font-size:20px;margin:14px 0 4px">${esc(m.nombre)} · ${sillas}/${m.capacidad} sillas</h3>
+    ${mi.length ? mi.map((p) => `<div class="miembro" data-inv="${esc(p.i.id)}" data-k="${p.k}"><span>${esc(p.nombre)}${p.tipo && p.tipo !== 'adulto' ? ` <span class="chip">${TIPO[p.tipo]}${esBebe(p) ? ' · sin silla' : ''}</span>` : ''} <span class="ph" style="font-size:12px">· ${esc(p.i.nombre)}</span></span><button class="x" type="button" data-quitar aria-label="Quitar de la mesa">×</button></div>`).join('') : '<p class="ph" style="margin:0">Nadie asignado todavía.</p>'}</div>`;
   $('dmOk').onclick = async () => {
     const cap = +$('dmCap').value, oc = ocupacion(m.id);
     if (cap < oc) return toast(`La mesa ya tiene ${oc} personas. Muévelas antes de reducir los puestos.`, true);
@@ -1283,6 +1307,7 @@ function pDetalle() {
     if (error) return fallo(error); mesas = mesas.map((x) => x.id === m.id ? data : x); pMesas(); toast('Mesa actualizada');
   };
   $('dmSwap').onchange = (e) => { if (e.target.value) intercambiar(m.id, e.target.value); };
+  enlazarGiro(async (r) => { const { data, error } = await sb.from('mesas').update({ rotacion: r }).eq('id', m.id).select().single(); if (error) return fallo(error); mesas = mesas.map((x) => x.id === m.id ? data : x); pPlano(); });
   box.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { const f = b.closest('.miembro'); asignarPersonas(f.dataset.inv, [+f.dataset.k], null); });
 }
 async function intercambiar(a, b) {
@@ -1344,6 +1369,7 @@ async function asignarPersonas(invId, ks, mesaId) {
   const i = invs.find((x) => x.id === invId); if (!i) return;
   const arr = Array.from({ length: i.asistentes }, (_, k) => (i.mesas_asistentes || [])[k] || null);
   ks.forEach((k) => { arr[k] = mesaId; });
+  if (mesaId) (i.tipos_asistentes || []).forEach((t, k) => { if (t === 'bebe' && !arr[k] && k < arr.length) arr[k] = mesaId; });
   const { data, error } = await sb.from('invitados').update({ mesas_asistentes: arr }).eq('id', invId).select().single();
   if (error) { fallo(error); pMesas(); return; }
   invs = invs.map((x) => x.id === invId ? data : x); pintar();
@@ -1403,8 +1429,8 @@ $('bImpAsist').onclick = () => {
 $('bImpMesas').onclick = () => {
   const ps = personasConf();
   const bloques = mesas.map((m) => { const mi = ps.filter((p) => p.mesa === m.id);
-    return `<div class="mesa-p"><h2>${esc(m.nombre)} (${mi.length}/${m.capacidad})</h2><table><tbody>${mi.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.nombre)}</td><td>${esc(TIPO[p.tipo] || '')}</td><td>${esc(p.i.nombre)}</td></tr>`).join('') || '<tr><td>Sin personas asignadas</td></tr>'}</tbody></table></div>`; }).join('');
-  const pend = ps.filter((p) => !p.mesa);
+    return `<div class="mesa-p"><h2>${esc(m.nombre)} (${mi.filter((p) => !esBebe(p)).length}/${m.capacidad} sillas)</h2><table><tbody>${mi.map((p, k) => `<tr><td>${k + 1}</td><td>${esc(p.nombre)}</td><td>${esc(TIPO[p.tipo] || '')}</td><td>${esc(p.i.nombre)}</td></tr>`).join('') || '<tr><td>Sin personas asignadas</td></tr>'}</tbody></table></div>`; }).join('');
+  const pend = ps.filter((p) => !p.mesa && !esBebe(p));
   imprimir(cabImp('Distribución de mesas') + bloques + (pend.length ? `<div class="mesa-p"><h2>Por asignar (${pend.length})</h2><table><tbody>${pend.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.i.nombre)}</td></tr>`).join('')}</tbody></table></div>` : ''));
 };
 $('bXlsAsist').onclick = () => {
